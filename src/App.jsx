@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { CheckCircle2, Eye, EyeOff, ArrowLeftRight } from "lucide-react";
+import { CheckCircle2, Eye, EyeOff, ArrowLeftRight, ShieldCheck, X } from "lucide-react";
 import {
   supabase,
   isSupabaseConfigured,
@@ -24,6 +24,7 @@ export default function App() {
   const [bookings, setBookings] = useState(INITIAL_BOOKINGS);
   const [currentUser, setCurrentUser] = useState(null);
   const [adminPreviewDivision, setAdminPreviewDivision] = useState(null);
+  const [isPrivacyModalOpen, setIsPrivacyModalOpen] = useState(false);
   const [toast, setToast] = useState(null);
 
   const [authForm, setAuthForm] = useState({
@@ -585,44 +586,10 @@ export default function App() {
           </h2>
           <p className="text-xs text-slate-500 mt-1">
             {mode === "login"
-              ? "Masukkan email dan password terdaftar untuk melanjutkan."
-              : "Sistem otomatis mengenali peran akun Anda dari domain email."}
+              ? "Masukkan email dan password terdaftar atau gunakan akun Google Anda."
+              : "Lengkapi data di bawah ini untuk membuat akun Wuling Motors."}
           </p>
         </div>
-
-        {mode === "register" && (
-          <div className="p-3.5 rounded-xl bg-stone-50 border border-slate-200 text-[11px] text-slate-600 space-y-1">
-            <div className="font-bold text-slate-800">
-              Ketentuan Domain Email Registrasi:
-            </div>
-            <div>
-              • <strong>Customer:</strong> Email umum (<code>@gmail.com</code>,
-              dll.)
-            </div>
-            <div>
-              • <strong>Karyawan / Divisi:</strong> Akhiran{" "}
-              <code className="text-red-600 font-semibold">
-                @karyawan.id
-              </code>
-              , <code className="text-red-600 font-semibold">@marketing.id</code>
-              , <code className="text-red-600 font-semibold">@hr.id</code>,{" "}
-              <code className="text-red-600 font-semibold">@manager.id</code>,{" "}
-              <code className="text-red-600 font-semibold">
-                @resepsionis.id
-              </code>
-            </div>
-            <div>
-              • <strong>Admin:</strong> Akhiran{" "}
-              <code className="text-red-600 font-semibold">
-                @admin.wuling.id
-              </code>
-            </div>
-            <div className="text-slate-500 pt-0.5">
-              * Karyawan yang login dengan Google dapat menukar Token dari
-              Admin untuk switch akun otomatis.
-            </div>
-          </div>
-        )}
 
         <form
           onSubmit={mode === "login" ? handleLogin : handleRegister}
@@ -692,6 +659,18 @@ export default function App() {
               </button>
             </div>
           </div>
+
+          <p className="text-[11px] text-slate-500 leading-relaxed">
+            Dengan {mode === "login" ? "masuk" : "mendaftar"}, Anda menyetujui{" "}
+            <button
+              type="button"
+              onClick={() => setIsPrivacyModalOpen(true)}
+              className="text-red-600 font-semibold underline hover:text-red-700"
+            >
+              Kebijakan Privasi
+            </button>{" "}
+            layanan Wuling Motors Jakarta Timur.
+          </p>
 
           <button
             type="submit"
@@ -841,6 +820,89 @@ export default function App() {
           onSwitchPreviewRole={handleSwitchPreviewRole}
           showToast={showToast}
         />
+      )}
+
+      {isPrivacyModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-lg w-full max-h-[85vh] overflow-y-auto border border-slate-200 shadow-xl">
+            <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between sticky top-0 bg-white">
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-lg bg-red-50 text-red-600 flex items-center justify-center">
+                  <ShieldCheck className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-sm text-slate-900">
+                    Kebijakan Privasi
+                  </h3>
+                  <span className="text-[11px] text-slate-500 block">
+                    Wuling Motors Jakarta Timur
+                  </span>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsPrivacyModalOpen(false)}
+                className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-4 text-xs text-slate-600 leading-relaxed">
+              <div>
+                <h4 className="font-bold text-slate-900 mb-1">
+                  1. Data yang Kami Kumpulkan
+                </h4>
+                <p>
+                  Kami mengumpulkan informasi akun dasar seperti nama lengkap,
+                  alamat email (termasuk melalui login Google OAuth), serta
+                  nomor WhatsApp/telepon saat Anda mengajukan jadwal Test Drive
+                  atau permintaan produk showroom.
+                </p>
+              </div>
+              <div>
+                <h4 className="font-bold text-slate-900 mb-1">
+                  2. Tujuan Penggunaan Data
+                </h4>
+                <p>
+                  Data digunakan semata-mata untuk autentikasi akun, konfirmasi
+                  jadwal Test Drive, pemrosesan pengajuan unit mobil maupun
+                  sparepart, serta pengelolaan hak akses internal showroom.
+                </p>
+              </div>
+              <div>
+                <h4 className="font-bold text-slate-900 mb-1">
+                  3. Keamanan & Penyimpanan
+                </h4>
+                <p>
+                  Seluruh data autentikasi dan transaksi disimpan secara
+                  terenkripsi dengan pembatasan akses berbasis peran (Row Level
+                  Security). Kami tidak pernah menjual atau membagikan data
+                  pribadi Anda kepada pihak ketiga di luar kebutuhan layanan
+                  resmi showroom.
+                </p>
+              </div>
+              <div>
+                <h4 className="font-bold text-slate-900 mb-1">
+                  4. Hak Pengguna
+                </h4>
+                <p>
+                  Anda dapat memperbarui profil atau menghubungi Admin cabang
+                  Jakarta Timur kapan saja untuk permintaan penghapusan data
+                  akun Anda.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setIsPrivacyModalOpen(false)}
+                className="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-red-600 text-white font-semibold transition"
+              >
+                Saya Mengerti
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );
