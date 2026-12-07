@@ -22,6 +22,7 @@ import {
   Send,
   CheckCheck,
   ShoppingBag,
+  KeyRound,
 } from "lucide-react";
 import {
   supabase,
@@ -37,9 +38,13 @@ export default function UserPage({
   currentUser,
   handleLogout,
   onCreateBooking,
+  onRedeemToken,
   showToast,
 }) {
   const [activeTab, setActiveTab] = useState("beranda");
+  const [isTokenModalOpen, setIsTokenModalOpen] = useState(false);
+  const [tokenInput, setTokenInput] = useState("");
+  const [isRedeemingToken, setIsRedeemingToken] = useState(false);
   const [spareparts, setSpareparts] = useState(INITIAL_SPAREPARTS);
   const [myRequests, setMyRequests] = useState([]);
 
@@ -396,6 +401,15 @@ export default function UserPage({
                 </span>
               </div>
             </div>
+
+            <button
+              onClick={() => setIsTokenModalOpen(true)}
+              className="px-3 py-2 rounded-xl bg-red-50 hover:bg-red-100 border border-red-200 text-red-700 text-xs font-semibold flex items-center gap-1.5 transition"
+              title="Tukar Token Akses Karyawan dari Admin"
+            >
+              <KeyRound className="w-3.5 h-3.5" />
+              <span className="hidden md:inline">Tukar Token</span>
+            </button>
 
             <button
               onClick={handleLogout}
@@ -1672,6 +1686,91 @@ export default function UserPage({
                 <span>Ajukan Permintaan Barang Ini</span>
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL TUKAR TOKEN KARYAWAN (UNTUK AKUN LOGIN GOOGLE) */}
+      {isTokenModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full overflow-hidden border border-slate-200 shadow-xl">
+            <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-lg bg-red-50 text-red-600 flex items-center justify-center">
+                  <KeyRound className="w-4 h-4" />
+                </div>
+                <div>
+                  <h4 className="font-bold text-sm text-slate-900">
+                    Switch Akun Karyawan via Token
+                  </h4>
+                  <span className="text-[11px] text-slate-500 block">
+                    Login sebagai: {currentUser?.email}
+                  </span>
+                </div>
+              </div>
+              <button
+                onClick={() => setIsTokenModalOpen(false)}
+                className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!tokenInput.trim() || !onRedeemToken) return;
+                setIsRedeemingToken(true);
+                const ok = await onRedeemToken(tokenInput.trim());
+                setIsRedeemingToken(false);
+                if (ok) {
+                  setTokenInput("");
+                  setIsTokenModalOpen(false);
+                }
+              }}
+              className="p-6 space-y-4 text-xs"
+            >
+              <p className="text-slate-600 leading-relaxed">
+                Jika Anda karyawan (<strong>Marketing</strong>,{" "}
+                <strong>HR</strong>, <strong>Manager</strong>,{" "}
+                <strong>Resepsionis</strong>) yang login menggunakan Google,
+                masukkan kode token dari Admin untuk mengaktifkan email internal
+                & beralih ke Portal Karyawan.
+              </p>
+
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1.5">
+                  Kode Token Akses dari Admin
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="Contoh: WLG-HR-01-A9K2M4"
+                  value={tokenInput}
+                  onChange={(e) => setTokenInput(e.target.value.toUpperCase())}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-stone-50 border border-slate-300 font-mono font-bold text-slate-900 focus:outline-none focus:border-red-600 focus:bg-white"
+                />
+              </div>
+
+              <div className="flex items-center gap-2 pt-1">
+                <button
+                  type="submit"
+                  disabled={isRedeemingToken}
+                  className="flex-1 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white font-semibold transition"
+                >
+                  {isRedeemingToken
+                    ? "Memverifikasi Token..."
+                    : "Aktifkan & Switch Akun"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsTokenModalOpen(false)}
+                  className="px-4 py-2.5 rounded-xl border border-slate-300 hover:bg-stone-50 text-slate-700 font-semibold"
+                >
+                  Batal
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

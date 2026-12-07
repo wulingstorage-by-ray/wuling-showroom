@@ -11,6 +11,7 @@ import {
   ChevronDown,
   ChevronRight,
   PanelLeftClose,
+  KeyRound,
 } from "lucide-react";
 import WulingLogo from "../WulingLogo";
 
@@ -195,6 +196,19 @@ export default function AdminSidebar({
                 <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
                   {employeesCount}
                 </span>
+              </button>
+
+              {/* Auth & Token Switch Akun */}
+              <button
+                onClick={() => switchAdminTab("auth-token")}
+                className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition ${
+                  adminTab === "auth-token"
+                    ? "bg-red-50 text-red-600"
+                    : "text-slate-600 hover:bg-stone-100 hover:text-slate-900"
+                }`}
+              >
+                <KeyRound className="w-4 h-4 shrink-0" />
+                <span>Auth & Token Akun</span>
               </button>
             </nav>
           </div>

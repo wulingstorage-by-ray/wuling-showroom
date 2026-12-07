@@ -1,38 +1,29 @@
 import React, { useState, useEffect } from "react";
-import { CheckCircle2, Eye, EyeOff } from "lucide-react";
+import { CheckCircle2, Eye, EyeOff, ArrowLeftRight } from "lucide-react";
 import {
   supabase,
   isSupabaseConfigured,
   INITIAL_CARS,
   INITIAL_BOOKINGS,
 } from "./lib/supabaseClient";
+import {
+  detectRoleFromEmail,
+  detectDivisionFromEmail,
+} from "./lib/roleUtils";
 import WelcomePage from "./components/WelcomePage";
+
 import DashboardPage from "./components/DashboardPage";
 import AdminPage from "./components/AdminPage";
 import UserPage from "./components/UserPage";
 import EmployeePage from "./components/EmployeePage";
 import WulingLogo from "./components/WulingLogo";
 
-// Helper penentu role otomatis berdasarkan domain email
-function detectRoleFromEmail(email) {
-  const lower = email.trim().toLowerCase();
-  if (lower.endsWith("@admin.wuling.id") || lower.endsWith("@admin.com")) {
-    return "admin";
-  }
-  if (
-    lower.endsWith("@karyawan.wuling.id") ||
-    lower.endsWith("@karyawan.com")
-  ) {
-    return "karyawan";
-  }
-  return "user";
-}
-
 export default function App() {
   const [activePage, setActivePage] = useState("welcome");
   const [cars, setCars] = useState(INITIAL_CARS);
   const [bookings, setBookings] = useState(INITIAL_BOOKINGS);
   const [currentUser, setCurrentUser] = useState(null);
+  const [adminPreviewDivision, setAdminPreviewDivision] = useState(null);
   const [toast, setToast] = useState(null);
 
   const [authForm, setAuthForm] = useState({
@@ -84,6 +75,43 @@ export default function App() {
     }
   };
 
+  const hydrateSessionUser = async (sessionUser) => {
+    if (!sessionUser) return null;
+
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("*")
+      .eq("id", sessionUser.id)
+      .maybeSingle();
+
+    const email = sessionUser.email || "";
+    const role = profile?.role || detectRoleFromEmail(email);
+    const division = profile?.division || detectDivisionFromEmail(email);
+    const workEmail =
+      profile?.work_email ||
+      (role !== "user" && detectDivisionFromEmail(email) ? email : "");
+    const name =
+      profile?.full_name ||
+      sessionUser.user_metadata?.full_name ||
+      sessionUser.user_metadata?.name ||
+      email.split("@")[0];
+
+    const userObj = {
+      id: sessionUser.id,
+      name,
+      email,
+      workEmail,
+      division,
+      role,
+    };
+
+    setCurrentUser(userObj);
+    const targetPage =
+      role === "admin" ? "admin" : role === "karyawan" ? "karyawan" : "user";
+    setActivePage(targetPage);
+    return userObj;
+  };
+
   useEffect(() => {
     if (!isSupabaseConfigured) return;
 
@@ -94,32 +122,7 @@ export default function App() {
         } = await supabase.auth.getSession();
 
         if (session?.user) {
-          const { data: profile } = await supabase
-            .from("profiles")
-            .select("*")
-            .eq("id", session.user.id)
-            .maybeSingle();
-
-          const role =
-            profile?.role || detectRoleFromEmail(session.user.email || "");
-          const name =
-            profile?.full_name ||
-            session.user.user_metadata?.full_name ||
-            session.user.email.split("@")[0];
-
-          setCurrentUser({
-            name,
-            email: session.user.email,
-            role,
-          });
-
-          const targetPage =
-            role === "admin"
-              ? "admin"
-              : role === "karyawan"
-                ? "karyawan"
-                : "user";
-          setActivePage(targetPage);
+          await hydrateSessionUser(session.user);
         }
 
         await fetchSharedData();
@@ -129,6 +132,22 @@ export default function App() {
     };
 
     initAppData();
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange(async (event, session) => {
+      if (event === "SIGNED_IN" && session?.user) {
+        await hydrateSessionUser(session.user);
+        await fetchSharedData();
+      } else if (event === "SIGNED_OUT") {
+        setCurrentUser(null);
+        setAdminPreviewDivision(null);
+        setBookings([]);
+        setActivePage("welcome");
+      }
+    });
+
+    return () => subscription.unsubscribe();
   }, []);
 
   const navigateTo = (page) => {
@@ -155,6 +174,8 @@ export default function App() {
     }
 
     const assignedRole = detectRoleFromEmail(authForm.email);
+    const assignedDivision = detectDivisionFromEmail(authForm.email);
+    let userId = null;
 
     if (isSupabaseConfigured) {
       const { data, error } = await supabase.auth.signUp({
@@ -183,11 +204,14 @@ export default function App() {
       }
 
       if (data?.user && data?.session) {
+        userId = data.user.id;
         const { error: profileError } = await supabase.from("profiles").upsert({
           id: data.user.id,
           full_name: authForm.fullName,
           email: authForm.email,
           role: assignedRole,
+          division: assignedDivision,
+          work_email: assignedRole !== "user" ? authForm.email : null,
         });
         if (profileError) {
           console.error("Error simpan profile:", profileError);
@@ -197,8 +221,11 @@ export default function App() {
     }
 
     const userObj = {
+      id: userId,
       name: authForm.fullName,
       email: authForm.email,
+      workEmail: assignedRole !== "user" ? authForm.email : "",
+      division: assignedDivision,
       role: assignedRole,
     };
     setCurrentUser(userObj);
@@ -229,7 +256,10 @@ export default function App() {
     }
 
     let resolvedRole = detectRoleFromEmail(authForm.email);
+    let resolvedDivision = detectDivisionFromEmail(authForm.email);
+    let resolvedWorkEmail = resolvedRole !== "user" ? authForm.email : "";
     let resolvedName = authForm.email.split("@")[0];
+    let resolvedId = null;
 
     if (isSupabaseConfigured) {
       const { data, error } = await supabase.auth.signInWithPassword({
@@ -243,6 +273,7 @@ export default function App() {
       }
 
       if (data?.user) {
+        resolvedId = data.user.id;
         const { data: profile } = await supabase
           .from("profiles")
           .select("*")
@@ -251,6 +282,8 @@ export default function App() {
 
         if (profile) {
           resolvedRole = profile.role || resolvedRole;
+          resolvedDivision = profile.division || resolvedDivision;
+          resolvedWorkEmail = profile.work_email || resolvedWorkEmail;
           resolvedName = profile.full_name || resolvedName;
         }
         await fetchSharedData();
@@ -258,8 +291,11 @@ export default function App() {
     }
 
     const userObj = {
+      id: resolvedId,
       name: resolvedName,
       email: authForm.email,
+      workEmail: resolvedWorkEmail,
+      division: resolvedDivision,
       role: resolvedRole,
     };
     setCurrentUser(userObj);
@@ -275,12 +311,73 @@ export default function App() {
     setActivePage(targetPage);
   };
 
+  const handleGoogleLogin = async () => {
+    if (!isSupabaseConfigured) {
+      showToast(
+        "Supabase belum terkonfigurasi untuk Google OAuth.",
+        "error",
+      );
+      return;
+    }
+
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: {
+        redirectTo: window.location.origin,
+      },
+    });
+
+    if (error) {
+      showToast("Gagal login Google: " + error.message, "error");
+    }
+  };
+
+  const handleRedeemToken = async (tokenCode) => {
+    if (!isSupabaseConfigured) {
+      showToast("Fitur token membutuhkan koneksi Supabase aktif.", "error");
+      return false;
+    }
+
+    const { data, error } = await supabase.rpc("redeem_role_token", {
+      p_token: tokenCode,
+    });
+
+    if (error) {
+      showToast("Token tidak valid: " + error.message, "error");
+      return false;
+    }
+
+    if (data) {
+      setCurrentUser((prev) => ({
+        ...prev,
+        role: data.role,
+        division: data.division,
+        workEmail: data.work_email,
+        name: prev?.name || data.employee_name,
+      }));
+      await fetchSharedData();
+      showToast(
+        `Akun berhasil di-switch ke ${data.division} (${data.work_email})!`,
+      );
+      setActivePage(data.role === "admin" ? "admin" : "karyawan");
+      return true;
+    }
+    return false;
+  };
+
+  const handleSwitchPreviewRole = (targetRole, previewDivision = "") => {
+    setAdminPreviewDivision(previewDivision || targetRole);
+    setActivePage(targetRole);
+    showToast(`Mode Preview: melihat tampilan ${targetRole}.`);
+  };
+
   const handleLogout = async () => {
     if (isSupabaseConfigured) {
       await supabase.auth.signOut();
       setBookings([]);
     }
     setCurrentUser(null);
+    setAdminPreviewDivision(null);
     showToast("Kamu telah keluar dari akun.");
     setActivePage("welcome");
   };
@@ -503,9 +600,15 @@ export default function App() {
               dll.)
             </div>
             <div>
-              • <strong>Karyawan:</strong> Akhiran{" "}
+              • <strong>Karyawan / Divisi:</strong> Akhiran{" "}
               <code className="text-red-600 font-semibold">
-                @karyawan.wuling.id
+                @karyawan.id
+              </code>
+              , <code className="text-red-600 font-semibold">@marketing.id</code>
+              , <code className="text-red-600 font-semibold">@hr.id</code>,{" "}
+              <code className="text-red-600 font-semibold">@manager.id</code>,{" "}
+              <code className="text-red-600 font-semibold">
+                @resepsionis.id
               </code>
             </div>
             <div>
@@ -513,6 +616,10 @@ export default function App() {
               <code className="text-red-600 font-semibold">
                 @admin.wuling.id
               </code>
+            </div>
+            <div className="text-slate-500 pt-0.5">
+              * Karyawan yang login dengan Google dapat menukar Token dari
+              Admin untuk switch akun otomatis.
             </div>
           </div>
         )}
@@ -594,6 +701,40 @@ export default function App() {
           </button>
         </form>
 
+        <div className="relative flex items-center py-1">
+          <div className="flex-grow border-t border-slate-200" />
+          <span className="shrink mx-3 text-[11px] font-medium text-slate-400">
+            atau
+          </span>
+          <div className="flex-grow border-t border-slate-200" />
+        </div>
+
+        <button
+          type="button"
+          onClick={handleGoogleLogin}
+          className="w-full py-2.5 px-4 rounded-xl bg-white hover:bg-stone-50 border border-slate-300 text-slate-800 font-semibold text-xs flex items-center justify-center gap-2.5 transition"
+        >
+          <svg className="w-4 h-4" viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              fill="#4285F4"
+              d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
+            />
+            <path
+              fill="#34A853"
+              d="M12 24c3.3 0 6.08-1.09 8.11-2.96l-3.88-3.05c-1.08.72-2.46 1.16-4.23 1.16-3.25 0-6.01-2.19-7-5.15H1.01v3.14C3.05 21.2 7.21 24 12 24Z"
+            />
+            <path
+              fill="#FBBC05"
+              d="M5 14c-.25-.72-.39-1.49-.39-2.28s.14-1.56.39-2.28V6.3H1.01C.37 7.57 0 9.01 0 11.72c0 2.71.37 4.15 1.01 5.42L5 14Z"
+            />
+            <path
+              fill="#EA4335"
+              d="M12 4.75c1.8 0 3.41.62 4.68 1.84l3.51-3.51C18.07 1.19 15.3 0 12 0 7.21 0 3.05 2.8 1.01 6.86L5 9.99c.99-2.96 3.75-5.24 7-5.24Z"
+            />
+          </svg>
+          <span>Masuk dengan Akun Google</span>
+        </button>
+
         <div className="text-center text-xs text-slate-500">
           {mode === "login" ? (
             <>
@@ -634,6 +775,25 @@ export default function App() {
         </div>
       )}
 
+      {currentUser?.role === "admin" && activePage !== "admin" && activePage !== "welcome" && activePage !== "dashboard" && (
+        <div className="bg-slate-900 text-white px-4 py-2 text-xs flex items-center justify-center gap-3 sticky top-0 z-40">
+          <span>
+            Mode Preview Admin ({adminPreviewDivision || activePage})
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              setAdminPreviewDivision(null);
+              setActivePage("admin");
+            }}
+            className="px-3 py-1 rounded-lg bg-red-600 hover:bg-red-700 text-white font-semibold inline-flex items-center gap-1.5 transition"
+          >
+            <ArrowLeftRight className="w-3.5 h-3.5" />
+            <span>Kembali ke Panel Admin</span>
+          </button>
+        </div>
+      )}
+
       {activePage === "welcome" && (
         <WelcomePage
           cars={cars}
@@ -654,6 +814,7 @@ export default function App() {
           currentUser={currentUser}
           handleLogout={handleLogout}
           onCreateBooking={handleCreateBooking}
+          onRedeemToken={handleRedeemToken}
           showToast={showToast}
         />
       )}
@@ -677,6 +838,7 @@ export default function App() {
           newCarForm={newCarForm}
           setNewCarForm={setNewCarForm}
           onUpdateCarStock={handleUpdateCarStock}
+          onSwitchPreviewRole={handleSwitchPreviewRole}
           showToast={showToast}
         />
       )}

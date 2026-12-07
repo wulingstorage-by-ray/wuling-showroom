@@ -11,6 +11,7 @@ import {
   Award,
 } from "lucide-react";
 import { supabase, isSupabaseConfigured } from "../../lib/supabaseClient";
+import { ALL_DEPARTMENTS } from "../../lib/roleUtils";
 
 export default function AdminKaryawan({ employees, setEmployees, showToast }) {
   const [employeeSearch, setEmployeeSearch] = useState("");
@@ -215,10 +216,11 @@ export default function AdminKaryawan({ employees, setEmployees, showToast }) {
             }
             className="px-3 py-2 rounded-xl border border-slate-300 text-xs"
           >
-            <option value="Penjualan (Sales)">Penjualan (Sales)</option>
-            <option value="Servis & Bengkel">Servis & Bengkel</option>
-            <option value="Sparepart">Sparepart</option>
-            <option value="Manajemen">Manajemen</option>
+            {ALL_DEPARTMENTS.map((dept) => (
+              <option key={dept} value={dept}>
+                {dept}
+              </option>
+            ))}
           </select>
           <div className="flex gap-2">
             <input
@@ -301,7 +303,12 @@ export default function AdminKaryawan({ employees, setEmployees, showToast }) {
                         {emp.name}
                       </div>
                       <div className="text-[11px] text-slate-400">
-                        {emp.email || emp.phone}
+                        {emp.work_email ? (
+                          <span className="text-red-600 font-mono font-semibold block">
+                            {emp.work_email}
+                          </span>
+                        ) : null}
+                        {emp.google_email || emp.email || emp.phone}
                       </div>
                     </td>
                     <td className="p-3">
@@ -445,10 +452,11 @@ export default function AdminKaryawan({ employees, setEmployees, showToast }) {
                     onChange={(e) => setEditDept(e.target.value)}
                     className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white font-semibold"
                   >
-                    <option value="Penjualan (Sales)">Penjualan (Sales)</option>
-                    <option value="Servis & Bengkel">Servis & Bengkel</option>
-                    <option value="Sparepart">Sparepart</option>
-                    <option value="Manajemen">Manajemen</option>
+                    {ALL_DEPARTMENTS.map((dept) => (
+                      <option key={dept} value={dept}>
+                        {dept}
+                      </option>
+                    ))}
                   </select>
                 </div>
 

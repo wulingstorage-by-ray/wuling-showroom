@@ -18,6 +18,7 @@ import {
   UserPlus,
 } from "lucide-react";
 import { supabase, isSupabaseConfigured } from "../lib/supabaseClient";
+import { ALL_DEPARTMENTS } from "../lib/roleUtils";
 import WulingLogo from "./WulingLogo";
 
 export default function EmployeePage({ currentUser, handleLogout, showToast }) {
@@ -35,7 +36,7 @@ export default function EmployeePage({ currentUser, handleLogout, showToast }) {
   const [profileForm, setProfileForm] = useState({
     name: "",
     role: "",
-    department: "Penjualan (Sales)",
+    department: currentUser?.division || "Penjualan (Sales)",
     phone: "",
     address: "",
     avatar_url: "",
@@ -48,11 +49,28 @@ export default function EmployeePage({ currentUser, handleLogout, showToast }) {
       setLoading(true);
       if (isSupabaseConfigured) {
         try {
-          const { data, error } = await supabase
-            .from("employees")
-            .select("*")
-            .eq("email", currentUser.email)
-            .maybeSingle();
+          let data = null;
+          let error = null;
+
+          if (currentUser.id) {
+            const byUid = await supabase
+              .from("employees")
+              .select("*")
+              .eq("user_id", currentUser.id)
+              .maybeSingle();
+            data = byUid.data;
+            error = byUid.error;
+          }
+
+          if (!data) {
+            const byEmail = await supabase
+              .from("employees")
+              .select("*")
+              .eq("email", currentUser.email)
+              .maybeSingle();
+            data = byEmail.data;
+            error = byEmail.error;
+          }
 
           if (!error && data) {
             setEmployeeData(data);
@@ -60,8 +78,11 @@ export default function EmployeePage({ currentUser, handleLogout, showToast }) {
             setLeaveReasonInput(data.leave_reason || "");
             setProfileForm({
               name: data.name || currentUser.name,
-              role: data.role || "",
-              department: data.department || "Penjualan (Sales)",
+              role: data.role || currentUser.division || "",
+              department:
+                data.department ||
+                currentUser.division ||
+                "Penjualan (Sales)",
               phone: data.phone || "",
               address: data.address || "",
               avatar_url: data.avatar_url || "",
@@ -78,8 +99,8 @@ export default function EmployeePage({ currentUser, handleLogout, showToast }) {
       setIsNewEmployeeProfile(true);
       setProfileForm({
         name: currentUser.name || "",
-        role: "",
-        department: "Penjualan (Sales)",
+        role: currentUser.division || "",
+        department: currentUser.division || "Penjualan (Sales)",
         phone: "",
         address: "",
         avatar_url: "",
@@ -182,9 +203,12 @@ export default function EmployeePage({ currentUser, handleLogout, showToast }) {
         // Karyawan baru -> Buat record di tabel employees dengan statistik awal 0
         const generatedNip = `WLG-JKT-${Math.floor(100 + Math.random() * 900)}`;
         const newPayload = {
+          user_id: currentUser.id || null,
           nip: generatedNip,
           name: profileForm.name,
           email: currentUser.email,
+          google_email: currentUser.email,
+          work_email: currentUser.workEmail || "",
           role: profileForm.role,
           department: profileForm.department,
           phone: profileForm.phone || "-",
@@ -214,10 +238,17 @@ export default function EmployeePage({ currentUser, handleLogout, showToast }) {
         setIsNewEmployeeProfile(false);
       }
 
-      await supabase
-        .from("profiles")
-        .update({ full_name: profileForm.name })
-        .eq("email", currentUser.email);
+      if (currentUser.id) {
+        await supabase
+          .from("profiles")
+          .update({ full_name: profileForm.name })
+          .eq("id", currentUser.id);
+      } else {
+        await supabase
+          .from("profiles")
+          .update({ full_name: profileForm.name })
+          .eq("email", currentUser.email);
+      }
     } else {
       setEmployeeData({
         id: Date.now(),
@@ -382,9 +413,13 @@ export default function EmployeePage({ currentUser, handleLogout, showToast }) {
                     className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs bg-white font-semibold"
                   >
                     <option value="Penjualan (Sales)">Penjualan (Sales)</option>
-                    <option value="Servis & Bengkel">Servis & Bengkel</option>
-                    <option value="Sparepart">Sparepart</option>
-                    <option value="Manajemen">Manajemen</option>
+                    {ALL_DEPARTMENTS.filter(
+                      (d) => d !== "Penjualan (Sales)",
+                    ).map((dept) => (
+                      <option key={dept} value={dept}>
+                        {dept}
+                      </option>
+                    ))}
                   </select>
                 </div>
 
@@ -529,7 +564,12 @@ export default function EmployeePage({ currentUser, handleLogout, showToast }) {
                 {employeeData.role} — Divisi {employeeData.department}
               </p>
               <p className="text-[11px] text-slate-400 mt-0.5">
-                Akun Login: {employeeData.email}
+                {employeeData.work_email || currentUser?.workEmail ? (
+                  <span className="text-red-600 font-mono font-semibold mr-2">
+                    {employeeData.work_email || currentUser.workEmail}
+                  </span>
+                ) : null}
+                Akun Login: {employeeData.google_email || employeeData.email}
               </p>
             </div>
           </div>
@@ -878,12 +918,11 @@ export default function EmployeePage({ currentUser, handleLogout, showToast }) {
                       }
                       className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs bg-white"
                     >
-                      <option value="Penjualan (Sales)">
-                        Penjualan (Sales)
-                      </option>
-                      <option value="Servis & Bengkel">Servis & Bengkel</option>
-                      <option value="Sparepart">Sparepart</option>
-                      <option value="Manajemen">Manajemen</option>
+                      {ALL_DEPARTMENTS.map((dept) => (
+                        <option key={dept} value={dept}>
+                          {dept}
+                        </option>
+                      ))}
                     </select>
                   </div>
                   <div className="sm:col-span-2">

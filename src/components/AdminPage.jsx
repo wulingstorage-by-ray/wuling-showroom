@@ -15,6 +15,7 @@ import AdminStokSparepart from "./admin/AdminStokSparepart";
 import AdminKaryawan from "./admin/AdminKaryawan";
 import AdminNotifikasi from "./admin/AdminNotifikasi";
 import AdminLaporan from "./admin/AdminLaporan";
+import AdminAuthToken from "./admin/AdminAuthToken";
 
 export default function AdminPage({
   cars,
@@ -28,6 +29,7 @@ export default function AdminPage({
   newCarForm,
   setNewCarForm,
   onUpdateCarStock,
+  onSwitchPreviewRole,
   showToast,
 }) {
   const [adminTab, setAdminTab] = useState("dashboard");
@@ -258,6 +260,7 @@ export default function AdminPage({
     if (adminTab === "stok-sparepart") return "Manajemen Stok Sparepart";
     if (adminTab === "laporan") return "Laporan Gudang & Grafik";
     if (adminTab === "karyawan") return "Data Karyawan Showroom";
+    if (adminTab === "auth-token") return "Auth & Token Switch Akun";
     return "Panel Admin";
   };
 
@@ -407,6 +410,16 @@ export default function AdminPage({
             <AdminKaryawan
               employees={employees}
               setEmployees={setEmployees}
+              showToast={showToast}
+            />
+          )}
+
+          {adminTab === "auth-token" && (
+            <AdminAuthToken
+              employees={employees}
+              setEmployees={setEmployees}
+              currentUser={currentUser}
+              onSwitchPreviewRole={onSwitchPreviewRole}
               showToast={showToast}
             />
           )}
