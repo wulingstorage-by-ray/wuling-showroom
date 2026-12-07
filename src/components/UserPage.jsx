@@ -1,0 +1,1680 @@
+import React, { useState, useEffect } from "react";
+import {
+  LogOut,
+  Calendar,
+  Calculator,
+  X,
+  Search,
+  Car,
+  Wrench,
+  Sparkles,
+  ShieldCheck,
+  Zap,
+  Gauge,
+  Clock,
+  ArrowRight,
+  Info,
+  Phone,
+  Eye,
+  PackageCheck,
+  Bell,
+  UserCircle2,
+  Send,
+  CheckCheck,
+  ShoppingBag,
+} from "lucide-react";
+import {
+  supabase,
+  isSupabaseConfigured,
+  formatRupiah,
+} from "../lib/supabaseClient";
+import { INITIAL_SPAREPARTS } from "./admin/adminData";
+import WulingLogo from "./WulingLogo";
+
+export default function UserPage({
+  cars,
+  bookings,
+  currentUser,
+  handleLogout,
+  onCreateBooking,
+  showToast,
+}) {
+  const [activeTab, setActiveTab] = useState("beranda");
+  const [spareparts, setSpareparts] = useState(INITIAL_SPAREPARTS);
+  const [myRequests, setMyRequests] = useState([]);
+
+  // Filter Katalog Mobil
+  const [selectedCarCat, setSelectedCarCat] = useState("Semua");
+  const [carSearch, setCarSearch] = useState("");
+
+  // Filter Katalog Sparepart
+  const [selectedPartCat, setSelectedPartCat] = useState("Semua");
+  const [partSearch, setPartSearch] = useState("");
+
+  // Modal Interaktif Detail Mobil & Simulasi Kredit
+  const [selectedCar, setSelectedCar] = useState(null);
+  const [modalMode, setModalMode] = useState("detail");
+  const [creditConfig, setCreditConfig] = useState({
+    dpPercent: 20,
+    tenorMonths: 36,
+  });
+
+  // Modal Interaktif Detail Sparepart
+  const [selectedPart, setSelectedPart] = useState(null);
+
+  // Form Test Drive
+  const [bookingForm, setBookingForm] = useState({
+    car_name: cars[0]?.name || "Wuling Air ev Long Range",
+    phone: "",
+    booking_date: "",
+    booking_time: "10:00",
+  });
+
+  // Form Pengajuan Barang Customer
+  const [orderForm, setOrderForm] = useState({
+    item_type: "Sparepart",
+    item_name: "",
+    quantity: 1,
+    customer_note: "",
+  });
+
+  useEffect(() => {
+    if (!isSupabaseConfigured) return;
+
+    const fetchUserResources = async () => {
+      try {
+        const { data: partsData } = await supabase
+          .from("spareparts")
+          .select("*")
+          .order("id", { ascending: false });
+        if (partsData && partsData.length > 0) {
+          setSpareparts(partsData);
+        }
+
+        if (currentUser?.email) {
+          const { data: reqData } = await supabase
+            .from("item_requests")
+            .select("*")
+            .eq("customer_email", currentUser.email)
+            .order("id", { ascending: false });
+          if (reqData) setMyRequests(reqData);
+        }
+      } catch (err) {
+        console.error("Gagal memuat data customer:", err);
+      }
+    };
+
+    fetchUserResources();
+  }, [currentUser]);
+
+  useEffect(() => {
+    if (cars.length > 0 && !bookingForm.car_name) {
+      setBookingForm((prev) => ({ ...prev, car_name: cars[0].name }));
+    }
+  }, [cars]);
+
+  const switchTab = (tab) => {
+    setActiveTab(tab);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  // Mengirim pengajuan barang ke Admin
+  const handleSubmitOrderRequest = async (e) => {
+    e.preventDefault();
+    if (!orderForm.item_name) {
+      showToast("Pilih barang yang ingin diajukan terlebih dahulu!", "error");
+      return;
+    }
+
+    const matchedPart =
+      orderForm.item_type === "Sparepart"
+        ? spareparts.find((p) => p.name === orderForm.item_name)
+        : null;
+
+    const payload = {
+      customer_name: currentUser?.name || "Customer Wuling",
+      customer_email: currentUser?.email || "customer@gmail.com",
+      item_type: orderForm.item_type,
+      item_code: matchedPart?.code || "-",
+      item_name: orderForm.item_name,
+      quantity: Math.max(1, Number(orderForm.quantity)),
+      customer_note: orderForm.customer_note,
+      status: "Pending",
+      admin_reply: "",
+      admin_read: false,
+      customer_read: true,
+    };
+
+    let savedReq = {
+      id: Date.now(),
+      created_at: new Date().toISOString(),
+      ...payload,
+    };
+
+    if (isSupabaseConfigured) {
+      const { data, error } = await supabase
+        .from("item_requests")
+        .insert([payload])
+        .select()
+        .single();
+
+      if (error) {
+        showToast("Gagal mengajukan barang: " + error.message, "error");
+        return;
+      }
+      if (data) savedReq = data;
+    }
+
+    setMyRequests([savedReq, ...myRequests]);
+    setOrderForm({
+      item_type: "Sparepart",
+      item_name: "",
+      quantity: 1,
+      customer_note: "",
+    });
+    showToast(
+      `Pengajuan ${savedReq.item_name} (${savedReq.quantity} unit) terkirim ke Admin!`,
+    );
+  };
+
+  // Customer menandai notifikasi balasan Admin sudah dibaca
+  const handleMarkCustomerRead = async (reqId) => {
+    if (isSupabaseConfigured) {
+      await supabase
+        .from("item_requests")
+        .update({ customer_read: true })
+        .eq("id", reqId);
+    }
+    setMyRequests(
+      myRequests.map((r) =>
+        r.id === reqId ? { ...r, customer_read: true } : r,
+      ),
+    );
+  };
+
+  const unreadRepliesCount = myRequests.filter(
+    (r) => r.status !== "Pending" && !r.customer_read,
+  ).length;
+
+  const userBookings = bookings.filter(
+    (b) =>
+      b.customer_email === currentUser?.email ||
+      b.customer_name === currentUser?.name,
+  );
+
+  const filteredCars = cars.filter((car) => {
+    const matchCat =
+      selectedCarCat === "Semua" || car.category === selectedCarCat;
+    const matchSearch = car.name
+      .toLowerCase()
+      .includes(carSearch.toLowerCase());
+    return matchCat && matchSearch;
+  });
+
+  const partCategories = [
+    "Semua",
+    "Komponen EV & Baterai",
+    "Mesin & Oli",
+    "Rem & Kaki-Kaki",
+    "Filter & Aksesoris",
+  ];
+
+  const filteredParts = spareparts.filter((part) => {
+    const matchCat =
+      selectedPartCat === "Semua" || part.category === selectedPartCat;
+    const matchSearch =
+      part.name.toLowerCase().includes(partSearch.toLowerCase()) ||
+      part.code.toLowerCase().includes(partSearch.toLowerCase());
+    return matchCat && matchSearch;
+  });
+
+  const calculateMonthlyInstallment = (price) => {
+    const dpAmount = (price * creditConfig.dpPercent) / 100;
+    const principal = price - dpAmount;
+    const annualRate = 0.045;
+    const totalInterest =
+      principal * annualRate * (creditConfig.tenorMonths / 12);
+    return Math.round((principal + totalInterest) / creditConfig.tenorMonths);
+  };
+
+  const handleOpenCarModal = (car, mode = "detail") => {
+    setSelectedCar(car);
+    setModalMode(mode);
+    setBookingForm((prev) => ({ ...prev, car_name: car.name }));
+  };
+
+  const handleFormSubmit = async (e, fromModal = false) => {
+    e.preventDefault();
+    const targetCarName = fromModal ? selectedCar?.name : bookingForm.car_name;
+
+    if (!targetCarName || !bookingForm.phone || !bookingForm.booking_date) {
+      showToast(
+        "Mohon lengkapi unit mobil, nomor WhatsApp, dan tanggal!",
+        "error",
+      );
+      return;
+    }
+
+    await onCreateBooking({
+      car_name: targetCarName,
+      phone: bookingForm.phone,
+      booking_date: bookingForm.booking_date,
+      booking_time: bookingForm.booking_time,
+    });
+
+    setBookingForm((prev) => ({
+      ...prev,
+      phone: "",
+      booking_date: "",
+      booking_time: "10:00",
+    }));
+
+    if (fromModal) {
+      setSelectedCar(null);
+    }
+    switchTab("test-drive");
+  };
+
+  const totalShowroomUnits = cars.reduce(
+    (sum, c) => sum + Number(c.stock || 0),
+    0,
+  );
+
+  return (
+    <div className="min-h-screen bg-stone-50 text-slate-800 flex flex-col">
+      {/* NAVBAR UTAMA CUSTOMER */}
+      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200">
+        <div className="max-w-6xl mx-auto px-5 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-4">
+          <div
+            onClick={() => switchTab("beranda")}
+            className="flex items-center gap-3 cursor-pointer"
+          >
+            <div className="w-10 h-9 rounded-lg bg-red-50 border border-red-100 flex items-center justify-center shrink-0">
+              <WulingLogo className="w-7 h-4" />
+            </div>
+            <div>
+              <span className="font-bold text-sm text-slate-900 block leading-none">
+                Wuling Motors
+              </span>
+              <span className="text-[11px] text-slate-500">
+                Showroom Resmi Jakarta Timur
+              </span>
+            </div>
+          </div>
+
+          <nav className="flex flex-wrap items-center gap-1 bg-stone-100 p-1 rounded-xl border border-slate-200/70">
+            <button
+              onClick={() => switchTab("beranda")}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+                activeTab === "beranda"
+                  ? "bg-white text-red-600 shadow-xs"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              Beranda
+            </button>
+            <button
+              onClick={() => switchTab("mobil")}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition ${
+                activeTab === "mobil"
+                  ? "bg-white text-red-600 shadow-xs"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              <Car className="w-3.5 h-3.5" />
+              <span>Produk Mobil</span>
+            </button>
+            <button
+              onClick={() => switchTab("sparepart")}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition ${
+                activeTab === "sparepart"
+                  ? "bg-white text-red-600 shadow-xs"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              <Wrench className="w-3.5 h-3.5" />
+              <span>Sparepart</span>
+            </button>
+            <button
+              onClick={() => switchTab("pengajuan")}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition ${
+                activeTab === "pengajuan"
+                  ? "bg-white text-red-600 shadow-xs"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              <ShoppingBag className="w-3.5 h-3.5" />
+              <span>Pengajuan Barang</span>
+            </button>
+            <button
+              onClick={() => switchTab("test-drive")}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition ${
+                activeTab === "test-drive"
+                  ? "bg-white text-red-600 shadow-xs"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              <Calendar className="w-3.5 h-3.5" />
+              <span>Test Drive</span>
+              {userBookings.length > 0 && (
+                <span className="px-1.5 py-0.2 rounded-full bg-red-600 text-white text-[10px]">
+                  {userBookings.length}
+                </span>
+              )}
+            </button>
+          </nav>
+
+          {/* Kanan Atas: Lonceng Notif + Icon Email Login + Logout */}
+          <div className="flex items-center gap-2.5">
+            <button
+              onClick={() => switchTab("notifikasi")}
+              className={`relative p-2.5 rounded-xl border transition ${
+                activeTab === "notifikasi"
+                  ? "bg-red-50 border-red-200 text-red-600"
+                  : "bg-stone-50 hover:bg-red-50 border-slate-200 text-slate-700 hover:text-red-600"
+              }`}
+              title="Notifikasi Balasan Admin"
+            >
+              <Bell className="w-4 h-4" />
+              {unreadRepliesCount > 0 && (
+                <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-red-600 text-white text-[10px] font-bold flex items-center justify-center">
+                  {unreadRepliesCount}
+                </span>
+              )}
+            </button>
+
+            <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-stone-50 border border-slate-200">
+              <div className="w-7 h-7 rounded-lg bg-red-600 text-white flex items-center justify-center shrink-0">
+                <UserCircle2 className="w-4 h-4" />
+              </div>
+              <div className="text-left leading-tight hidden sm:block">
+                <span className="text-xs font-bold text-slate-900 block">
+                  {currentUser?.name || "Customer"}
+                </span>
+                <span className="text-[10px] text-slate-500 block">
+                  {currentUser?.email || "customer@gmail.com"}
+                </span>
+              </div>
+            </div>
+
+            <button
+              onClick={handleLogout}
+              className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-red-600 text-white text-xs font-semibold flex items-center gap-1.5 transition"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Logout</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* KONTEN UTAMA */}
+      <main className="flex-1 max-w-6xl w-full mx-auto px-5 sm:px-6 py-8 space-y-10">
+        {/* TAB 1: BERANDA */}
+        {activeTab === "beranda" && (
+          <>
+            <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-900 via-slate-800 to-red-950 text-white p-7 sm:p-10 shadow-md">
+              <div className="relative z-10 grid lg:grid-cols-12 gap-8 items-center">
+                <div className="lg:col-span-7 space-y-5">
+                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-xs font-medium text-red-200">
+                    <Sparkles className="w-3.5 h-3.5 text-red-400" />
+                    <span>Drive For A Better Life • Wuling Indonesia</span>
+                  </div>
+
+                  <div className="space-y-2">
+                    <h1 className="text-2xl sm:text-4xl font-bold tracking-tight leading-tight">
+                      Selamat Datang,{" "}
+                      <span className="text-red-400">
+                        {currentUser?.name || "Pelanggan Wuling"}!
+                      </span>
+                    </h1>
+                    <p className="text-sm text-slate-300 leading-relaxed max-w-2xl">
+                      Jelajahi unit mobil Wuling siap kirim di showroom kami,
+                      ajukan permintaan pembelian mobil atau suku cadang asli
+                      langsung ke Admin, atau jadwalkan sesi Test Drive pribadi
+                      Anda hari ini.
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap gap-3 pt-1">
+                    <button
+                      onClick={() => switchTab("mobil")}
+                      className="px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-semibold flex items-center gap-2 transition shadow-sm"
+                    >
+                      <span>Jelajahi Produk Mobil</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </button>
+                    <button
+                      onClick={() => switchTab("pengajuan")}
+                      className="px-5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white text-xs font-semibold flex items-center gap-2 transition"
+                    >
+                      <ShoppingBag className="w-4 h-4 text-red-300" />
+                      <span>Ajukan Permintaan Barang</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div className="lg:col-span-5 grid grid-cols-2 gap-3.5">
+                  <div className="p-4 rounded-2xl bg-white/10 border border-white/10 backdrop-blur-xs">
+                    <span className="text-[11px] text-slate-300 block">
+                      Unit Ready Showroom
+                    </span>
+                    <span className="text-2xl font-bold text-white mt-1 block">
+                      {totalShowroomUnits} Unit
+                    </span>
+                    <span className="text-[11px] text-emerald-300 mt-1 block">
+                      Siap Test Drive & Kirim
+                    </span>
+                  </div>
+                  <div className="p-4 rounded-2xl bg-white/10 border border-white/10 backdrop-blur-xs">
+                    <span className="text-[11px] text-slate-300 block">
+                      Varian Model
+                    </span>
+                    <span className="text-2xl font-bold text-white mt-1 block">
+                      {cars.length} Model
+                    </span>
+                    <span className="text-[11px] text-red-300 mt-1 block">
+                      EV, Hybrid SUV & MPV
+                    </span>
+                  </div>
+                  <div className="p-4 rounded-2xl bg-white/10 border border-white/10 backdrop-blur-xs">
+                    <span className="text-[11px] text-slate-300 block">
+                      Garansi Baterai EV
+                    </span>
+                    <span className="text-lg font-bold text-white mt-1 block">
+                      Lifetime EV
+                    </span>
+                    <span className="text-[11px] text-slate-300 mt-1 block">
+                      Syarat & ketentuan berlaku
+                    </span>
+                  </div>
+                  <div className="p-4 rounded-2xl bg-white/10 border border-white/10 backdrop-blur-xs">
+                    <span className="text-[11px] text-slate-300 block">
+                      Layanan 3S
+                    </span>
+                    <span className="text-lg font-bold text-white mt-1 block">
+                      Sales & Servis
+                    </span>
+                    <span className="text-[11px] text-slate-300 mt-1 block">
+                      Sparepart Asli Wuling
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <section className="grid sm:grid-cols-3 gap-4">
+              <div className="bg-white p-5 rounded-2xl border border-slate-200 flex items-start gap-3.5">
+                <div className="w-10 h-10 rounded-xl bg-red-50 text-red-600 flex items-center justify-center shrink-0">
+                  <Zap className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-sm text-slate-900">
+                    Inovasi Kendaraan Listrik
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                    Pelopor ekosistem EV di Indonesia dengan kemudahan Easy Home
+                    Charging dan jaringan pengisian luas.
+                  </p>
+                </div>
+              </div>
+              <div className="bg-white p-5 rounded-2xl border border-slate-200 flex items-start gap-3.5">
+                <div className="w-10 h-10 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center shrink-0">
+                  <ShieldCheck className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-sm text-slate-900">
+                    Teknologi WIND & ADAS
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                    Perintah suara berbahasa Indonesia pertama serta sistem
+                    bantuan keselamatan aktif berstandar global.
+                  </p>
+                </div>
+              </div>
+              <div className="bg-white p-5 rounded-2xl border border-slate-200 flex items-start gap-3.5">
+                <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                  <Wrench className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-sm text-slate-900">
+                    Purna Jual & Sparepart Terjamin
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                    Ketersediaan suku cadang resmi dan teknisi bersertifikat di
+                    bengkel 3S Wuling Jakarta Timur.
+                  </p>
+                </div>
+              </div>
+            </section>
+
+            <section className="space-y-5">
+              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+                <div>
+                  <span className="text-xs font-bold uppercase tracking-wider text-red-600">
+                    Ready Stock Showroom
+                  </span>
+                  <h2 className="text-xl font-bold text-slate-900 mt-0.5">
+                    Unit Mobil Tersedia di Showroom Kami
+                  </h2>
+                </div>
+                <button
+                  onClick={() => switchTab("mobil")}
+                  className="text-xs font-semibold text-red-600 hover:underline flex items-center gap-1"
+                >
+                  <span>Lihat Semua & Filter Spesifikasi</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+
+              <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {cars.map((car) => (
+                  <div
+                    key={car.id}
+                    className="group bg-white rounded-2xl border border-slate-200 hover:border-red-300 overflow-hidden shadow-xs hover:shadow-md transition flex flex-col justify-between"
+                  >
+                    <div>
+                      <div className="relative aspect-[16/10] overflow-hidden bg-stone-100">
+                        <img
+                          src={car.image}
+                          alt={car.name}
+                          className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
+                        />
+                        <span className="absolute top-3 left-3 px-2.5 py-1 rounded-lg bg-white/95 text-slate-800 text-[11px] font-semibold shadow-xs">
+                          {car.badge}
+                        </span>
+                        <span
+                          className={`absolute bottom-3 right-3 px-2.5 py-1 rounded-lg text-[11px] font-bold ${
+                            Number(car.stock) > 0
+                              ? "bg-emerald-600 text-white"
+                              : "bg-slate-800 text-slate-200"
+                          }`}
+                        >
+                          {Number(car.stock) > 0
+                            ? `Tersedia: ${car.stock} Unit`
+                            : "Inden"}
+                        </span>
+                      </div>
+
+                      <div className="p-5 space-y-2">
+                        <div className="flex items-center justify-between text-[11px] text-slate-400 font-medium">
+                          <span>{car.category}</span>
+                          <span>{car.seats}</span>
+                        </div>
+                        <h3 className="font-bold text-base text-slate-900">
+                          {car.name}
+                        </h3>
+                        <p className="text-base font-bold text-red-600">
+                          {formatRupiah(car.price)}
+                        </p>
+                        <p className="text-xs text-slate-600 line-clamp-2 leading-relaxed">
+                          {car.description}
+                        </p>
+
+                        <div className="pt-2 flex items-center gap-3 text-[11px] text-slate-500 border-t border-slate-100">
+                          <span className="flex items-center gap-1">
+                            <Gauge className="w-3.5 h-3.5 text-red-500" />
+                            {car.range_or_engine}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="p-5 pt-0 grid grid-cols-3 gap-2">
+                      <button
+                        onClick={() => handleOpenCarModal(car, "detail")}
+                        className="py-2 px-2.5 rounded-xl bg-stone-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition"
+                      >
+                        Detail
+                      </button>
+                      <button
+                        onClick={() => handleOpenCarModal(car, "credit")}
+                        className="py-2 px-2.5 rounded-xl border border-slate-300 hover:bg-stone-50 text-slate-700 text-xs font-semibold transition"
+                      >
+                        Kredit
+                      </button>
+                      <button
+                        onClick={() => handleOpenCarModal(car, "booking")}
+                        className="py-2 px-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-semibold transition"
+                      >
+                        Test Drive
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          </>
+        )}
+
+        {/* TAB 2: PRODUK MOBIL */}
+        {activeTab === "mobil" && (
+          <section className="space-y-6">
+            <div className="bg-white p-6 rounded-2xl border border-slate-200 space-y-4">
+              <div>
+                <h2 className="text-xl font-bold text-slate-900">
+                  Katalog Lengkap Produk Mobil Wuling
+                </h2>
+                <p className="text-xs text-slate-500 mt-1">
+                  Pilih kategori kendaraan untuk melihat spesifikasi teknis,
+                  harga OTR Jakarta, simulasi cicilan, dan ketersediaan unit di
+                  showroom.
+                </p>
+              </div>
+
+              <div className="flex flex-col md:flex-row gap-4 justify-between items-center pt-2">
+                <div className="flex flex-wrap gap-2 w-full md:w-auto">
+                  {["Semua", "Electric Vehicle", "SUV", "MPV"].map((cat) => (
+                    <button
+                      key={cat}
+                      onClick={() => setSelectedCarCat(cat)}
+                      className={`px-4 py-2 rounded-xl text-xs font-semibold transition ${
+                        selectedCarCat === cat
+                          ? "bg-red-600 text-white"
+                          : "bg-stone-100 text-slate-600 hover:bg-slate-200"
+                      }`}
+                    >
+                      {cat}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="relative w-full md:w-72">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    placeholder="Cari model Wuling..."
+                    value={carSearch}
+                    onChange={(e) => setCarSearch(e.target.value)}
+                    className="w-full pl-9 pr-3.5 py-2 rounded-xl bg-stone-50 border border-slate-200 text-xs focus:outline-none focus:border-red-600"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="grid md:grid-cols-2 gap-6">
+              {filteredCars.map((car) => (
+                <div
+                  key={car.id}
+                  className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs flex flex-col justify-between"
+                >
+                  <div>
+                    <div className="relative aspect-[16/9] bg-stone-100 overflow-hidden">
+                      <img
+                        src={car.image}
+                        alt={car.name}
+                        className="w-full h-full object-cover"
+                      />
+                      <span className="absolute top-3 left-3 px-3 py-1 rounded-lg bg-white/95 text-slate-900 text-xs font-bold">
+                        {car.badge}
+                      </span>
+                      <span className="absolute bottom-3 right-3 px-3 py-1 rounded-lg bg-slate-900/85 text-white text-xs font-semibold">
+                        Stok Showroom: {car.stock} Unit
+                      </span>
+                    </div>
+
+                    <div className="p-6 space-y-3">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-semibold text-red-600 bg-red-50 px-2.5 py-0.5 rounded-md">
+                          {car.category}
+                        </span>
+                        <span className="text-lg font-bold text-slate-900">
+                          {formatRupiah(car.price)}
+                        </span>
+                      </div>
+
+                      <h3 className="text-lg font-bold text-slate-900">
+                        {car.name}
+                      </h3>
+                      <p className="text-xs text-slate-600 leading-relaxed">
+                        {car.description}
+                      </p>
+
+                      <div className="grid grid-cols-3 gap-2 pt-2">
+                        <div className="p-2.5 rounded-xl bg-stone-50 border border-slate-100">
+                          <span className="text-[10px] text-slate-400 block">
+                            Performa / Jarak
+                          </span>
+                          <span className="text-xs font-bold text-slate-800">
+                            {car.range_or_engine}
+                          </span>
+                        </div>
+                        <div className="p-2.5 rounded-xl bg-stone-50 border border-slate-100">
+                          <span className="text-[10px] text-slate-400 block">
+                            Transmisi
+                          </span>
+                          <span className="text-xs font-bold text-slate-800">
+                            {car.transmission}
+                          </span>
+                        </div>
+                        <div className="p-2.5 rounded-xl bg-stone-50 border border-slate-100">
+                          <span className="text-[10px] text-slate-400 block">
+                            Kapasitas
+                          </span>
+                          <span className="text-xs font-bold text-slate-800">
+                            {car.seats}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="p-6 pt-0 grid grid-cols-3 gap-2.5">
+                    <button
+                      onClick={() => handleOpenCarModal(car, "detail")}
+                      className="py-2.5 px-3 rounded-xl bg-stone-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold flex items-center justify-center gap-1.5 transition"
+                    >
+                      <Eye className="w-3.5 h-3.5 text-red-600" />
+                      <span>Detail</span>
+                    </button>
+                    <button
+                      onClick={() => handleOpenCarModal(car, "credit")}
+                      className="py-2.5 px-3 rounded-xl border border-slate-300 hover:bg-stone-50 text-slate-800 text-xs font-semibold flex items-center justify-center gap-1.5 transition"
+                    >
+                      <Calculator className="w-3.5 h-3.5 text-red-600" />
+                      <span>Kredit</span>
+                    </button>
+                    <button
+                      onClick={() => handleOpenCarModal(car, "booking")}
+                      className="py-2.5 px-3 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition"
+                    >
+                      <Calendar className="w-3.5 h-3.5" />
+                      <span>Test Drive</span>
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* TAB 3: SPAREPART */}
+        {activeTab === "sparepart" && (
+          <section className="space-y-6">
+            <div className="bg-white p-6 rounded-2xl border border-slate-200 space-y-4">
+              <div>
+                <h2 className="text-xl font-bold text-slate-900">
+                  Katalog Sparepart & Aksesoris Resmi Wuling
+                </h2>
+                <p className="text-xs text-slate-500 mt-1">
+                  Suku cadang asli bergaransi resmi pabrik. Klik Detail untuk
+                  melihat spesifikasi atau mengajukan permintaan barang ke
+                  Admin.
+                </p>
+              </div>
+
+              <div className="flex flex-col md:flex-row gap-4 justify-between items-center pt-2">
+                <div className="flex flex-wrap gap-2 w-full md:w-auto">
+                  {partCategories.map((cat) => (
+                    <button
+                      key={cat}
+                      onClick={() => setSelectedPartCat(cat)}
+                      className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition ${
+                        selectedPartCat === cat
+                          ? "bg-red-600 text-white"
+                          : "bg-stone-100 text-slate-600 hover:bg-slate-200"
+                      }`}
+                    >
+                      {cat}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="relative w-full md:w-72">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    placeholder="Cari nama atau kode part..."
+                    value={partSearch}
+                    onChange={(e) => setPartSearch(e.target.value)}
+                    className="w-full pl-9 pr-3.5 py-2 rounded-xl bg-stone-50 border border-slate-200 text-xs focus:outline-none focus:border-red-600"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+              {filteredParts.map((part) => (
+                <div
+                  key={part.id}
+                  className="bg-white p-5 rounded-2xl border border-slate-200 flex flex-col justify-between space-y-4 hover:border-red-200 transition"
+                >
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="font-mono text-[11px] font-bold px-2.5 py-0.5 rounded-md bg-stone-100 text-slate-700">
+                        {part.code}
+                      </span>
+                      <span
+                        className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full ${
+                          Number(part.stock) > 0
+                            ? "bg-emerald-50 text-emerald-700"
+                            : "bg-red-50 text-red-600"
+                        }`}
+                      >
+                        {Number(part.stock) > 0
+                          ? `Stok: ${part.stock} Pcs`
+                          : "Stok Habis"}
+                      </span>
+                    </div>
+
+                    <div className="text-[11px] font-medium text-slate-400">
+                      {part.category}
+                    </div>
+                    <h3 className="font-bold text-sm text-slate-900">
+                      {part.name}
+                    </h3>
+                    <p className="text-xs text-slate-500 leading-relaxed">
+                      Suku cadang original Wuling Genuine Parts untuk menjaga
+                      performa optimal dan mempertahankan garansi resmi
+                      kendaraan Anda.
+                    </p>
+                  </div>
+
+                  <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+                    <div>
+                      <span className="text-[10px] text-slate-400 block">
+                        Harga HET
+                      </span>
+                      <span className="font-bold text-sm text-red-600">
+                        {formatRupiah(part.price)}
+                      </span>
+                    </div>
+                    <button
+                      onClick={() => setSelectedPart(part)}
+                      className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-red-600 text-white text-xs font-semibold flex items-center gap-1.5 transition"
+                    >
+                      <Eye className="w-3.5 h-3.5" />
+                      <span>Detail</span>
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* TAB 4: PENGAJUAN PERMINTAAN BARANG KE ADMIN */}
+        {activeTab === "pengajuan" && (
+          <section className="grid lg:grid-cols-12 gap-8 items-start">
+            <div className="lg:col-span-5 bg-white p-6 rounded-2xl border border-slate-200 space-y-5">
+              <div>
+                <span className="text-xs font-bold text-red-600 uppercase tracking-wider">
+                  Formulir Order / Permintaan
+                </span>
+                <h2 className="text-lg font-bold text-slate-900 mt-0.5">
+                  Ajukan Permintaan Barang ke Admin
+                </h2>
+                <p className="text-xs text-slate-500 mt-1">
+                  Pengajuan Anda akan langsung masuk ke Notifikasi Admin untuk
+                  diverifikasi ketersediaannya.
+                </p>
+              </div>
+
+              <form onSubmit={handleSubmitOrderRequest} className="space-y-4">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    Kategori Permintaan
+                  </label>
+                  <select
+                    value={orderForm.item_type}
+                    onChange={(e) =>
+                      setOrderForm({
+                        ...orderForm,
+                        item_type: e.target.value,
+                        item_name: "",
+                      })
+                    }
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-stone-50 border border-slate-300 text-xs font-semibold"
+                  >
+                    <option value="Sparepart">Sparepart / Suku Cadang</option>
+                    <option value="Mobil">Unit Mobil Showroom</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    Pilih {orderForm.item_type}
+                  </label>
+                  <select
+                    required
+                    value={orderForm.item_name}
+                    onChange={(e) =>
+                      setOrderForm({ ...orderForm, item_name: e.target.value })
+                    }
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-stone-50 border border-slate-300 text-xs"
+                  >
+                    <option value="">-- Pilih Item --</option>
+                    {orderForm.item_type === "Sparepart"
+                      ? spareparts.map((p) => (
+                          <option key={p.id} value={p.name}>
+                            [{p.code}] {p.name} (Stok: {p.stock} Pcs)
+                          </option>
+                        ))
+                      : cars.map((c) => (
+                          <option key={c.id} value={c.name}>
+                            {c.name} (Stok: {c.stock} Unit)
+                          </option>
+                        ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    Jumlah Unit / Pcs
+                  </label>
+                  <input
+                    type="number"
+                    min="1"
+                    required
+                    value={orderForm.quantity}
+                    onChange={(e) =>
+                      setOrderForm({ ...orderForm, quantity: e.target.value })
+                    }
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-stone-50 border border-slate-300 text-xs"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    Catatan Tambahan (Opsional)
+                  </label>
+                  <textarea
+                    rows={3}
+                    placeholder="Contoh: Untuk pengambilan besok pagi di konter cabang..."
+                    value={orderForm.customer_note}
+                    onChange={(e) =>
+                      setOrderForm({
+                        ...orderForm,
+                        customer_note: e.target.value,
+                      })
+                    }
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-stone-50 border border-slate-300 text-xs"
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  className="w-full py-3 rounded-xl bg-red-600 hover:bg-red-700 text-white font-semibold text-xs flex items-center justify-center gap-1.5 transition"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  <span>Kirim Permintaan ke Admin</span>
+                </button>
+              </form>
+            </div>
+
+            <div className="lg:col-span-7 bg-white p-6 rounded-2xl border border-slate-200 space-y-4">
+              <div>
+                <h3 className="font-bold text-base text-slate-900">
+                  Riwayat Pengajuan Barang Saya ({myRequests.length})
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Pantau status persetujuan dan balasan catatan dari Admin
+                </p>
+              </div>
+
+              {myRequests.length === 0 ? (
+                <div className="p-8 rounded-2xl bg-stone-50 border border-dashed border-slate-200 text-center space-y-2">
+                  <ShoppingBag className="w-8 h-8 text-slate-400 mx-auto" />
+                  <p className="text-xs font-semibold text-slate-700">
+                    Belum ada pengajuan barang
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {myRequests.map((req) => (
+                    <div
+                      key={req.id}
+                      className="p-4 rounded-xl bg-stone-50 border border-slate-200 space-y-2"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="font-bold text-sm text-slate-900">
+                          {req.item_name} ({req.quantity}{" "}
+                          {req.item_type === "Mobil" ? "Unit" : "Pcs"})
+                        </span>
+                        <span
+                          className={`px-3 py-0.5 rounded-full text-xs font-bold ${
+                            req.status === "Disetujui"
+                              ? "bg-emerald-100 text-emerald-800"
+                              : req.status === "Ditolak"
+                                ? "bg-red-100 text-red-700"
+                                : "bg-amber-100 text-amber-800"
+                          }`}
+                        >
+                          {req.status}
+                        </span>
+                      </div>
+                      {req.admin_reply && (
+                        <div className="p-2.5 rounded-lg bg-white border border-slate-200 text-xs text-slate-700">
+                          <strong>Catatan Admin:</strong> {req.admin_reply}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </section>
+        )}
+
+        {/* TAB 5: NOTIFIKASI SAYA (HANYA BACA & TANDAI SUDAH DIBACA) */}
+        {activeTab === "notifikasi" && (
+          <section className="max-w-4xl mx-auto space-y-6">
+            <div>
+              <h2 className="text-xl font-bold text-slate-900">
+                Notifikasi Saya
+              </h2>
+              <p className="text-xs text-slate-500">
+                Informasi status persetujuan dan balasan Admin atas permintaan
+                barang Anda.
+              </p>
+            </div>
+
+            <div className="bg-white p-5 rounded-2xl border border-slate-200 border-l-4 border-l-red-600 flex items-center justify-between">
+              <div>
+                <span className="text-xs font-bold text-slate-600 block">
+                  Notifikasi Belum Dibaca
+                </span>
+                <span className="text-3xl font-bold text-red-600 mt-1 block">
+                  {unreadRepliesCount}
+                </span>
+              </div>
+              <div className="w-11 h-11 rounded-2xl bg-red-50 text-red-600 flex items-center justify-center">
+                <Bell className="w-5 h-5" />
+              </div>
+            </div>
+
+            {myRequests.filter((r) => r.status !== "Pending").length === 0 ? (
+              <div className="bg-white p-10 rounded-2xl border border-dashed border-slate-200 text-center space-y-2">
+                <Bell className="w-8 h-8 text-slate-400 mx-auto" />
+                <p className="text-xs font-semibold text-slate-700">
+                  Belum ada notifikasi balasan dari Admin
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {myRequests
+                  .filter((r) => r.status !== "Pending")
+                  .map((req) => (
+                    <div
+                      key={req.id}
+                      className={`bg-white p-6 rounded-2xl border space-y-2 ${
+                        !req.customer_read
+                          ? "border-red-300 shadow-xs"
+                          : "border-slate-200"
+                      }`}
+                    >
+                      <h3 className="font-bold text-sm text-slate-900">
+                        Permintaan Barang {req.status}
+                      </h3>
+                      <p className="text-xs text-slate-700">
+                        Permintaan <strong>{req.item_name}</strong> sebanyak{" "}
+                        <strong>{req.quantity} unit/pcs</strong> telah{" "}
+                        <strong>{req.status.toLowerCase()}</strong> oleh Admin.
+                        Catatan Admin: {req.admin_reply || "-"}
+                      </p>
+                      <div className="text-xs text-slate-500 space-y-0.5 pt-1">
+                        <div>Barang: {req.item_name}</div>
+                        <div>Jumlah: {req.quantity}</div>
+                        <div>
+                          Status Permintaan:{" "}
+                          <strong
+                            className={
+                              req.status === "Disetujui"
+                                ? "text-emerald-700"
+                                : "text-red-600"
+                            }
+                          >
+                            {req.status}
+                          </strong>
+                        </div>
+                      </div>
+                      <div className="text-[11px] text-slate-400 pt-1">
+                        {new Date(req.created_at || Date.now()).toLocaleString(
+                          "id-ID",
+                        )}
+                      </div>
+
+                      <div className="pt-2">
+                        {req.customer_read ? (
+                          <span className="px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-bold inline-flex items-center gap-1">
+                            <CheckCheck className="w-3.5 h-3.5" />
+                            <span>Sudah Dibaca</span>
+                          </span>
+                        ) : (
+                          <button
+                            onClick={() => handleMarkCustomerRead(req.id)}
+                            className="px-3.5 py-1.5 rounded-xl bg-slate-900 hover:bg-red-600 text-white text-xs font-semibold transition"
+                          >
+                            Tandai Sudah Dibaca
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* TAB 6: TEST DRIVE */}
+        {activeTab === "test-drive" && (
+          <section className="grid lg:grid-cols-12 gap-8 items-start">
+            <div className="lg:col-span-5 bg-white p-6 rounded-2xl border border-slate-200 space-y-5">
+              <div>
+                <span className="text-xs font-bold text-red-600 uppercase tracking-wider">
+                  Formulir Reservasi
+                </span>
+                <h2 className="text-lg font-bold text-slate-900 mt-0.5">
+                  Jadwalkan Sesi Test Drive
+                </h2>
+                <p className="text-xs text-slate-500 mt-1">
+                  Rasakan langsung pengalaman berkendara mobil Wuling impian
+                  Anda bersama konsultan produk kami.
+                </p>
+              </div>
+
+              <form
+                onSubmit={(e) => handleFormSubmit(e, false)}
+                className="space-y-4"
+              >
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    Pilih Model Mobil Wuling
+                  </label>
+                  <select
+                    value={bookingForm.car_name}
+                    onChange={(e) =>
+                      setBookingForm({
+                        ...bookingForm,
+                        car_name: e.target.value,
+                      })
+                    }
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-stone-50 border border-slate-300 text-xs font-medium focus:outline-none focus:border-red-600 focus:bg-white"
+                  >
+                    {cars.map((car) => (
+                      <option key={car.id} value={car.name}>
+                        {car.name} ({car.category})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    Nomor WhatsApp Aktif
+                  </label>
+                  <div className="relative">
+                    <Phone className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="tel"
+                      required
+                      placeholder="Contoh: 081234567890"
+                      value={bookingForm.phone}
+                      onChange={(e) =>
+                        setBookingForm({
+                          ...bookingForm,
+                          phone: e.target.value,
+                        })
+                      }
+                      className="w-full pl-9 pr-3.5 py-2.5 rounded-xl bg-stone-50 border border-slate-300 text-xs focus:outline-none focus:border-red-600 focus:bg-white"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                      Tanggal Kunjungan
+                    </label>
+                    <input
+                      type="date"
+                      required
+                      value={bookingForm.booking_date}
+                      onChange={(e) =>
+                        setBookingForm({
+                          ...bookingForm,
+                          booking_date: e.target.value,
+                        })
+                      }
+                      className="w-full px-3 py-2.5 rounded-xl bg-stone-50 border border-slate-300 text-xs focus:outline-none focus:border-red-600 focus:bg-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                      Waktu Sesi
+                    </label>
+                    <select
+                      value={bookingForm.booking_time}
+                      onChange={(e) =>
+                        setBookingForm({
+                          ...bookingForm,
+                          booking_time: e.target.value,
+                        })
+                      }
+                      className="w-full px-3 py-2.5 rounded-xl bg-stone-50 border border-slate-300 text-xs focus:outline-none focus:border-red-600 focus:bg-white"
+                    >
+                      <option value="10:00">10:00 WIB</option>
+                      <option value="13:00">13:00 WIB</option>
+                      <option value="15:30">15:30 WIB</option>
+                    </select>
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  className="w-full py-3 rounded-xl bg-red-600 hover:bg-red-700 text-white font-semibold text-xs transition shadow-xs"
+                >
+                  Ajukan Jadwal Test Drive
+                </button>
+              </form>
+            </div>
+
+            <div className="lg:col-span-7 bg-white p-6 rounded-2xl border border-slate-200 space-y-4">
+              <div>
+                <h3 className="font-bold text-base text-slate-900">
+                  Riwayat Pengajuan Test Drive Saya ({userBookings.length})
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Status konfirmasi jadwal dari tim Admin Showroom
+                </p>
+              </div>
+
+              {userBookings.length === 0 ? (
+                <div className="p-8 rounded-2xl bg-stone-50 border border-dashed border-slate-200 text-center space-y-2">
+                  <Calendar className="w-8 h-8 text-slate-400 mx-auto" />
+                  <p className="text-xs font-semibold text-slate-700">
+                    Belum ada jadwal Test Drive
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {userBookings.map((b) => (
+                    <div
+                      key={b.id}
+                      className="p-4 rounded-xl bg-stone-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    >
+                      <div className="space-y-1">
+                        <div className="font-bold text-sm text-slate-900">
+                          {b.car_name}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500">
+                          <span className="flex items-center gap-1">
+                            <Calendar className="w-3.5 h-3.5 text-red-600" />
+                            {b.booking_date}
+                          </span>
+                          <span className="flex items-center gap-1">
+                            <Clock className="w-3.5 h-3.5 text-slate-400" />
+                            {b.booking_time} WIB
+                          </span>
+                          <span className="flex items-center gap-1">
+                            <Phone className="w-3.5 h-3.5 text-slate-400" />
+                            {b.phone}
+                          </span>
+                        </div>
+                      </div>
+
+                      <span
+                        className={`self-start sm:self-center px-3 py-1 rounded-full text-xs font-bold ${
+                          b.status === "Confirmed"
+                            ? "bg-emerald-100 text-emerald-800"
+                            : b.status === "Rejected"
+                              ? "bg-red-100 text-red-700"
+                              : "bg-amber-100 text-amber-800"
+                        }`}
+                      >
+                        {b.status === "Confirmed"
+                          ? "Disetujui"
+                          : b.status === "Rejected"
+                            ? "Ditolak"
+                            : "Menunggu Konfirmasi"}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </section>
+        )}
+      </main>
+
+      {/* MODAL INTERAKTIF MOBIL */}
+      {selectedCar && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-lg w-full overflow-hidden border border-slate-200 shadow-xl">
+            <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+              <div>
+                <span className="text-[11px] font-semibold text-red-600 block">
+                  {selectedCar.category}
+                </span>
+                <h4 className="font-bold text-base text-slate-900">
+                  {selectedCar.name}
+                </h4>
+              </div>
+              <button
+                onClick={() => setSelectedCar(null)}
+                className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-3 border-b border-slate-200 text-xs font-semibold bg-stone-50">
+              <button
+                onClick={() => setModalMode("detail")}
+                className={`py-3 flex items-center justify-center gap-1.5 ${
+                  modalMode === "detail"
+                    ? "bg-white border-b-2 border-red-600 text-red-600"
+                    : "text-slate-500"
+                }`}
+              >
+                <Info className="w-3.5 h-3.5" />
+                <span>Spesifikasi</span>
+              </button>
+              <button
+                onClick={() => setModalMode("credit")}
+                className={`py-3 flex items-center justify-center gap-1.5 ${
+                  modalMode === "credit"
+                    ? "bg-white border-b-2 border-red-600 text-red-600"
+                    : "text-slate-500"
+                }`}
+              >
+                <Calculator className="w-3.5 h-3.5" />
+                <span>Simulasi Kredit</span>
+              </button>
+              <button
+                onClick={() => setModalMode("booking")}
+                className={`py-3 flex items-center justify-center gap-1.5 ${
+                  modalMode === "booking"
+                    ? "bg-white border-b-2 border-red-600 text-red-600"
+                    : "text-slate-500"
+                }`}
+              >
+                <Calendar className="w-3.5 h-3.5" />
+                <span>Test Drive</span>
+              </button>
+            </div>
+
+            <div className="p-6">
+              {modalMode === "detail" && (
+                <div className="space-y-4">
+                  <img
+                    src={selectedCar.image}
+                    alt={selectedCar.name}
+                    className="w-full h-44 object-cover rounded-xl"
+                  />
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs text-slate-500">
+                      Harga OTR Jakarta
+                    </span>
+                    <span className="text-lg font-bold text-red-600">
+                      {formatRupiah(selectedCar.price)}
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-600 leading-relaxed">
+                    {selectedCar.description}
+                  </p>
+                  <div className="grid grid-cols-2 gap-2.5 text-xs">
+                    <div className="p-3 rounded-xl bg-stone-50 border border-slate-100">
+                      <span className="text-slate-400 block text-[11px]">
+                        Mesin / Jarak Tempuh
+                      </span>
+                      <span className="font-bold text-slate-800">
+                        {selectedCar.range_or_engine}
+                      </span>
+                    </div>
+                    <div className="p-3 rounded-xl bg-stone-50 border border-slate-100">
+                      <span className="text-slate-400 block text-[11px]">
+                        Transmisi & Kapasitas
+                      </span>
+                      <span className="font-bold text-slate-800">
+                        {selectedCar.transmission} • {selectedCar.seats}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <button
+                      onClick={() => {
+                        setOrderForm({
+                          item_type: "Mobil",
+                          item_name: selectedCar.name,
+                          quantity: 1,
+                          customer_note: "",
+                        });
+                        setSelectedCar(null);
+                        switchTab("pengajuan");
+                      }}
+                      className="py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs"
+                    >
+                      Ajukan Order Unit Ini
+                    </button>
+                    <button
+                      onClick={() => setModalMode("booking")}
+                      className="py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-semibold text-xs"
+                    >
+                      Booking Test Drive
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {modalMode === "credit" && (
+                <div className="space-y-4">
+                  <div className="p-3.5 rounded-xl bg-stone-50 border border-slate-200 flex justify-between items-center">
+                    <span className="text-xs text-slate-500">Harga OTR</span>
+                    <span className="font-bold text-sm text-slate-900">
+                      {formatRupiah(selectedCar.price)}
+                    </span>
+                  </div>
+
+                  <div>
+                    <div className="flex justify-between text-xs font-semibold text-slate-700 mb-1">
+                      <span>Uang Muka (DP): {creditConfig.dpPercent}%</span>
+                      <span>
+                        {formatRupiah(
+                          (selectedCar.price * creditConfig.dpPercent) / 100,
+                        )}
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min="15"
+                      max="50"
+                      step="5"
+                      value={creditConfig.dpPercent}
+                      onChange={(e) =>
+                        setCreditConfig({
+                          ...creditConfig,
+                          dpPercent: Number(e.target.value),
+                        })
+                      }
+                      className="w-full accent-red-600"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-2">
+                      Tenor Cicilan
+                    </label>
+                    <div className="grid grid-cols-4 gap-2">
+                      {[12, 24, 36, 60].map((tenor) => (
+                        <button
+                          key={tenor}
+                          type="button"
+                          onClick={() =>
+                            setCreditConfig({
+                              ...creditConfig,
+                              tenorMonths: tenor,
+                            })
+                          }
+                          className={`py-2 rounded-lg text-xs font-semibold border ${
+                            creditConfig.tenorMonths === tenor
+                              ? "bg-red-600 text-white border-red-600"
+                              : "border-slate-200 text-slate-600 hover:bg-stone-50"
+                          }`}
+                        >
+                          {tenor} Bln
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="p-4 rounded-xl bg-red-50 border border-red-100 text-center">
+                    <p className="text-xs text-red-700">
+                      Estimasi Cicilan per Bulan
+                    </p>
+                    <p className="text-xl font-bold text-red-600 mt-0.5">
+                      {formatRupiah(
+                        calculateMonthlyInstallment(selectedCar.price),
+                      )}{" "}
+                      <span className="text-xs font-normal">/ bulan</span>
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {modalMode === "booking" && (
+                <form
+                  onSubmit={(e) => handleFormSubmit(e, true)}
+                  className="space-y-4"
+                >
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Nomor WhatsApp Aktif
+                    </label>
+                    <input
+                      type="tel"
+                      required
+                      placeholder="0812xxxxxxxx"
+                      value={bookingForm.phone}
+                      onChange={(e) =>
+                        setBookingForm({
+                          ...bookingForm,
+                          phone: e.target.value,
+                        })
+                      }
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs"
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">
+                        Tanggal Test Drive
+                      </label>
+                      <input
+                        type="date"
+                        required
+                        value={bookingForm.booking_date}
+                        onChange={(e) =>
+                          setBookingForm({
+                            ...bookingForm,
+                            booking_date: e.target.value,
+                          })
+                        }
+                        className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">
+                        Jam Sesi
+                      </label>
+                      <select
+                        value={bookingForm.booking_time}
+                        onChange={(e) =>
+                          setBookingForm({
+                            ...bookingForm,
+                            booking_time: e.target.value,
+                          })
+                        }
+                        className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs"
+                      >
+                        <option value="10:00">10:00 WIB</option>
+                        <option value="13:00">13:00 WIB</option>
+                        <option value="15:30">15:30 WIB</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <button
+                    type="submit"
+                    className="w-full py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-semibold text-xs"
+                  >
+                    Konfirmasi Jadwal Test Drive
+                  </button>
+                </form>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL DETAIL SPAREPART */}
+      {selectedPart && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full overflow-hidden border border-slate-200 shadow-xl">
+            <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+              <div>
+                <span className="font-mono text-[11px] font-bold text-red-600 block">
+                  {selectedPart.code}
+                </span>
+                <h4 className="font-bold text-base text-slate-900">
+                  {selectedPart.name}
+                </h4>
+              </div>
+              <button
+                onClick={() => setSelectedPart(null)}
+                className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-4 text-xs">
+              <div className="flex items-center justify-between p-3.5 rounded-xl bg-stone-50 border border-slate-200">
+                <span className="text-slate-500">Harga Eceran Tertinggi</span>
+                <span className="text-base font-bold text-red-600">
+                  {formatRupiah(selectedPart.price)}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="p-3 rounded-xl bg-stone-50 border border-slate-100">
+                  <span className="text-slate-400 block text-[11px]">
+                    Kategori Komponen
+                  </span>
+                  <span className="font-bold text-slate-800">
+                    {selectedPart.category}
+                  </span>
+                </div>
+                <div className="p-3 rounded-xl bg-stone-50 border border-slate-100">
+                  <span className="text-slate-400 block text-[11px]">
+                    Ketersediaan Gudang
+                  </span>
+                  <span className="font-bold text-emerald-700">
+                    {selectedPart.stock} Pcs Ready
+                  </span>
+                </div>
+              </div>
+
+              <button
+                onClick={() => {
+                  setOrderForm({
+                    item_type: "Sparepart",
+                    item_name: selectedPart.name,
+                    quantity: 1,
+                    customer_note: "",
+                  });
+                  setSelectedPart(null);
+                  switchTab("pengajuan");
+                }}
+                className="w-full py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-semibold flex items-center justify-center gap-1.5 transition"
+              >
+                <PackageCheck className="w-4 h-4" />
+                <span>Ajukan Permintaan Barang Ini</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
