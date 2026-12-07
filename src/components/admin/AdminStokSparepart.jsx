@@ -10,6 +10,7 @@ export default function AdminStokSparepart({
   spareparts,
   setSpareparts,
   partCategories,
+  onTransactionLogged,
   showToast,
 }) {
   const [partCategoryFilter, setPartCategoryFilter] = useState("Semua");
@@ -36,12 +37,15 @@ export default function AdminStokSparepart({
     e.preventDefault();
     if (!editPartForm) return;
 
+    const prevPart = spareparts.find((p) => p.id === editPartForm.id);
+    const prevStock = Number(prevPart?.stock ?? editPartForm.stock);
+
     const payload = {
       code: editPartForm.code.toUpperCase(),
       name: editPartForm.name,
       category: editPartForm.category,
       price: Number(editPartForm.price),
-      stock: Number(editPartForm.stock),
+      stock: Math.max(0, Number(editPartForm.stock)),
     };
 
     if (isSupabaseConfigured) {
@@ -53,6 +57,25 @@ export default function AdminStokSparepart({
       if (error) {
         showToast("Gagal memperbarui sparepart: " + error.message, "error");
         return;
+      }
+
+      const diff = payload.stock - prevStock;
+      if (diff !== 0) {
+        const { data: trxData } = await supabase
+          .from("stock_transactions")
+          .insert([
+            {
+              item_type: "Sparepart",
+              item_code: payload.code,
+              item_name: payload.name,
+              transaction_type: diff > 0 ? "Masuk" : "Keluar",
+              quantity: Math.abs(diff),
+              note: "Penyesuaian stok via edit sparepart",
+            },
+          ])
+          .select()
+          .single();
+        if (trxData && onTransactionLogged) onTransactionLogged(trxData);
       }
     }
 
@@ -95,6 +118,24 @@ export default function AdminStokSparepart({
       if (data && data.length > 0) {
         savedItem = data[0];
       }
+
+      if (savedItem.stock > 0) {
+        const { data: trxData } = await supabase
+          .from("stock_transactions")
+          .insert([
+            {
+              item_type: "Sparepart",
+              item_code: savedItem.code,
+              item_name: savedItem.name,
+              transaction_type: "Masuk",
+              quantity: savedItem.stock,
+              note: "Penambahan stok sparepart baru",
+            },
+          ])
+          .select()
+          .single();
+        if (trxData && onTransactionLogged) onTransactionLogged(trxData);
+      }
     }
 
     setSpareparts([savedItem, ...spareparts]);
@@ -110,18 +151,43 @@ export default function AdminStokSparepart({
 
   const handleUpdatePartStock = async (id, delta) => {
     const target = spareparts.find((p) => p.id === id);
-    if (!target) return;
-    const updatedStock = Math.max(0, Number(target.stock) + delta);
+    if (!target || delta === 0) return;
+    const nextStock = Number(target.stock || 0) + delta;
+    if (nextStock < 0) {
+      showToast(
+        `Stok sparepart tidak mencukupi. Tersedia: ${target.stock} pcs.`,
+        "error",
+      );
+      return;
+    }
+
+    let finalStock = nextStock;
 
     if (isSupabaseConfigured) {
-      await supabase
-        .from("spareparts")
-        .update({ stock: updatedStock })
-        .eq("id", id);
+      const { data, error } = await supabase.rpc("adjust_inventory_stock", {
+        p_item_type: "Sparepart",
+        p_item_id: id,
+        p_delta: delta,
+        p_note:
+          delta > 0
+            ? "Penambahan stok sparepart manual"
+            : "Pengurangan stok sparepart",
+      });
+
+      if (error) {
+        showToast("Gagal memperbarui stok: " + error.message, "error");
+        return;
+      }
+      if (data?.new_stock !== undefined && data?.new_stock !== null) {
+        finalStock = data.new_stock;
+      }
+      if (data?.transaction && onTransactionLogged) {
+        onTransactionLogged(data.transaction);
+      }
     }
 
     setSpareparts(
-      spareparts.map((p) => (p.id === id ? { ...p, stock: updatedStock } : p)),
+      spareparts.map((p) => (p.id === id ? { ...p, stock: finalStock } : p)),
     );
   };
 

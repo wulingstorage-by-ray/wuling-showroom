@@ -6,14 +6,36 @@ import {
   CheckCheck,
   Package,
   Clock,
+  AlertTriangle,
 } from "lucide-react";
+import { formatRupiah } from "../../lib/supabaseClient";
 
 export default function AdminNotifikasi({
   requests,
+  cars = [],
+  spareparts = [],
   onReplyRequest,
   onMarkAdminRead,
 }) {
   const [replyNotes, setReplyNotes] = useState({});
+
+  const getCurrentStock = (req) => {
+    if (req.item_type === "Mobil") {
+      const car = cars.find(
+        (c) =>
+          (req.item_id && Number(c.id) === Number(req.item_id)) ||
+          c.name === req.item_name,
+      );
+      return car ? Number(car.stock || 0) : null;
+    }
+    const part = spareparts.find(
+      (p) =>
+        (req.item_id && Number(p.id) === Number(req.item_id)) ||
+        p.code === req.item_code ||
+        p.name === req.item_name,
+    );
+    return part ? Number(part.stock || 0) : null;
+  };
 
   const unreadCount = requests.filter((r) => !r.admin_read).length;
 
@@ -91,7 +113,32 @@ export default function AdminNotifikasi({
                     </div>
                     <div>
                       Jumlah: <strong>{req.quantity}</strong>
+                      {req.payment_method ? ` • Metode: ${req.payment_method}` : ""}
+                      {Number(req.total_price) > 0
+                        ? ` • Total: ${formatRupiah(req.total_price)}`
+                        : ""}
                     </div>
+                    {req.status === "Pending" && (() => {
+                      const avail = getCurrentStock(req);
+                      if (avail === null) return null;
+                      const insufficient = avail < Number(req.quantity);
+                      return (
+                        <div
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-semibold mt-1 ${
+                            insufficient
+                              ? "bg-red-50 text-red-700"
+                              : "bg-emerald-50 text-emerald-700"
+                          }`}
+                        >
+                          {insufficient && <AlertTriangle className="w-3 h-3" />}
+                          <span>
+                            Stok Gudang Tersedia: {avail}{" "}
+                            {req.item_type === "Mobil" ? "Unit" : "Pcs"}
+                            {insufficient ? " (Tidak mencukupi)" : ""}
+                          </span>
+                        </div>
+                      );
+                    })()}
                     <div>
                       Customer: <strong>{req.customer_name}</strong> (
                       {req.customer_email})

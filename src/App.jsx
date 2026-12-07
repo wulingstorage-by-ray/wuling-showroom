@@ -25,6 +25,7 @@ export default function App() {
   const [currentUser, setCurrentUser] = useState(null);
   const [adminPreviewDivision, setAdminPreviewDivision] = useState(null);
   const [isPrivacyModalOpen, setIsPrivacyModalOpen] = useState(false);
+  const [stockSyncTick, setStockSyncTick] = useState(0);
   const [toast, setToast] = useState(null);
 
   const [authForm, setAuthForm] = useState({
@@ -489,6 +490,7 @@ export default function App() {
     }
 
     setCars([carToAdd, ...cars]);
+    setStockSyncTick((v) => v + 1);
     setNewCarForm({
       name: "",
       category: "Electric Vehicle",
@@ -507,36 +509,38 @@ export default function App() {
 
   const handleUpdateCarStock = async (id, delta) => {
     const targetCar = cars.find((c) => c.id === id);
-    if (!targetCar) return;
-    const updatedStock = Math.max(0, Number(targetCar.stock || 0) + delta);
+    if (!targetCar || delta === 0) return;
+    const nextStock = Number(targetCar.stock || 0) + delta;
+    if (nextStock < 0) {
+      showToast(
+        `Stok mobil tidak mencukupi. Tersedia: ${targetCar.stock} unit.`,
+        "error",
+      );
+      return;
+    }
+
+    let finalStock = nextStock;
 
     if (isSupabaseConfigured) {
-      const { error } = await supabase
-        .from("cars")
-        .update({ stock: updatedStock })
-        .eq("id", id);
+      const { data, error } = await supabase.rpc("adjust_inventory_stock", {
+        p_item_type: "Mobil",
+        p_item_id: id,
+        p_delta: delta,
+        p_note:
+          delta > 0 ? "Penambahan stok manual" : "Pengurangan stok unit",
+      });
 
       if (error) {
         showToast("Gagal memperbarui stok mobil: " + error.message, "error");
         return;
       }
-
-      if (delta !== 0) {
-        await supabase.from("stock_transactions").insert([
-          {
-            item_type: "Mobil",
-            item_code: `MBL-${targetCar.id}`,
-            item_name: targetCar.name,
-            transaction_type: delta > 0 ? "Masuk" : "Keluar",
-            quantity: Math.abs(delta),
-            note:
-              delta > 0 ? "Penambahan stok manual" : "Pengurangan stok unit",
-          },
-        ]);
+      if (data?.new_stock !== undefined && data?.new_stock !== null) {
+        finalStock = data.new_stock;
       }
     }
 
-    setCars(cars.map((c) => (c.id === id ? { ...c, stock: updatedStock } : c)));
+    setCars(cars.map((c) => (c.id === id ? { ...c, stock: finalStock } : c)));
+    setStockSyncTick((v) => v + 1);
   };
 
   const handleDeleteCar = async (id) => {
@@ -797,6 +801,7 @@ export default function App() {
           handleLogout={handleLogout}
           onCreateBooking={handleCreateBooking}
           onRedeemToken={handleRedeemToken}
+          onRefreshCatalog={fetchSharedData}
           showToast={showToast}
         />
       )}
@@ -821,6 +826,7 @@ export default function App() {
           setNewCarForm={setNewCarForm}
           onUpdateCarStock={handleUpdateCarStock}
           onSwitchPreviewRole={handleSwitchPreviewRole}
+          stockSyncTick={stockSyncTick}
           showToast={showToast}
         />
       )}

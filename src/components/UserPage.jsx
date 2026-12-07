@@ -23,6 +23,7 @@ import {
   CheckCheck,
   ShoppingBag,
   Tag,
+  Printer,
 } from "lucide-react";
 import {
   supabase,
@@ -39,6 +40,7 @@ export default function UserPage({
   handleLogout,
   onCreateBooking,
   onRedeemToken,
+  onRefreshCatalog,
   showToast,
 }) {
   const [activeTab, setActiveTab] = useState("beranda");
@@ -80,35 +82,35 @@ export default function UserPage({
     item_type: "Sparepart",
     item_name: "",
     quantity: 1,
+    payment_method: "Cash",
     customer_note: "",
   });
 
-  useEffect(() => {
+  const fetchUserResources = async () => {
     if (!isSupabaseConfigured) return;
-
-    const fetchUserResources = async () => {
-      try {
-        const { data: partsData } = await supabase
-          .from("spareparts")
-          .select("*")
-          .order("id", { ascending: false });
-        if (partsData && partsData.length > 0) {
-          setSpareparts(partsData);
-        }
-
-        if (currentUser?.email) {
-          const { data: reqData } = await supabase
-            .from("item_requests")
-            .select("*")
-            .eq("customer_email", currentUser.email)
-            .order("id", { ascending: false });
-          if (reqData) setMyRequests(reqData);
-        }
-      } catch (err) {
-        console.error("Gagal memuat data customer:", err);
+    try {
+      const { data: partsData } = await supabase
+        .from("spareparts")
+        .select("*")
+        .order("id", { ascending: false });
+      if (partsData && partsData.length > 0) {
+        setSpareparts(partsData);
       }
-    };
 
+      if (currentUser?.email) {
+        const { data: reqData } = await supabase
+          .from("item_requests")
+          .select("*")
+          .eq("customer_email", currentUser.email)
+          .order("id", { ascending: false });
+        if (reqData) setMyRequests(reqData);
+      }
+    } catch (err) {
+      console.error("Gagal memuat data customer:", err);
+    }
+  };
+
+  useEffect(() => {
     fetchUserResources();
   }, [currentUser]);
 
@@ -120,29 +122,66 @@ export default function UserPage({
 
   const switchTab = (tab) => {
     setActiveTab(tab);
+    if (
+      tab === "mobil" ||
+      tab === "sparepart" ||
+      tab === "pengajuan" ||
+      tab === "notifikasi"
+    ) {
+      fetchUserResources();
+      if (onRefreshCatalog) onRefreshCatalog();
+    }
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  // Mengirim pengajuan barang ke Admin
+  const selectedOrderItem =
+    orderForm.item_type === "Sparepart"
+      ? spareparts.find((p) => p.name === orderForm.item_name)
+      : cars.find((c) => c.name === orderForm.item_name);
+
+  // Mengirim pengajuan pembelian / permintaan barang ke Admin (sinkron stok gudang)
   const handleSubmitOrderRequest = async (e) => {
     e.preventDefault();
-    if (!orderForm.item_name) {
+    if (!orderForm.item_name || !selectedOrderItem) {
       showToast("Pilih barang yang ingin diajukan terlebih dahulu!", "error");
       return;
     }
 
-    const matchedPart =
-      orderForm.item_type === "Sparepart"
-        ? spareparts.find((p) => p.name === orderForm.item_name)
-        : null;
+    const qty = Math.max(1, Number(orderForm.quantity || 1));
+    const availableStock = Number(selectedOrderItem.stock || 0);
 
-    const payload = {
+    if (availableStock <= 0) {
+      showToast(
+        `Maaf, stok ${selectedOrderItem.name} saat ini sedang habis.`,
+        "error",
+      );
+      return;
+    }
+
+    if (qty > availableStock) {
+      showToast(
+        `Jumlah permintaan melebihi stok tersedia. Stok saat ini: ${availableStock}.`,
+        "error",
+      );
+      return;
+    }
+
+    let savedReq = {
+      id: Date.now(),
+      created_at: new Date().toISOString(),
       customer_name: currentUser?.name || "Customer Wuling",
       customer_email: currentUser?.email || "customer@gmail.com",
       item_type: orderForm.item_type,
-      item_code: matchedPart?.code || "-",
-      item_name: orderForm.item_name,
-      quantity: Math.max(1, Number(orderForm.quantity)),
+      item_id: selectedOrderItem.id,
+      item_code:
+        orderForm.item_type === "Sparepart"
+          ? selectedOrderItem.code
+          : `MBL-${selectedOrderItem.id}`,
+      item_name: selectedOrderItem.name,
+      quantity: qty,
+      unit_price: Number(selectedOrderItem.price || 0),
+      total_price: Number(selectedOrderItem.price || 0) * qty,
+      payment_method: orderForm.payment_method,
       customer_note: orderForm.customer_note,
       status: "Pending",
       admin_reply: "",
@@ -150,21 +189,18 @@ export default function UserPage({
       customer_read: true,
     };
 
-    let savedReq = {
-      id: Date.now(),
-      created_at: new Date().toISOString(),
-      ...payload,
-    };
-
     if (isSupabaseConfigured) {
-      const { data, error } = await supabase
-        .from("item_requests")
-        .insert([payload])
-        .select()
-        .single();
+      const { data, error } = await supabase.rpc("submit_item_request", {
+        p_item_type: orderForm.item_type,
+        p_item_id: Number(selectedOrderItem.id),
+        p_quantity: qty,
+        p_payment_method: orderForm.payment_method,
+        p_customer_note: orderForm.customer_note || "",
+        p_customer_name: currentUser?.name || "",
+      });
 
       if (error) {
-        showToast("Gagal mengajukan barang: " + error.message, "error");
+        showToast("Gagal mengajukan pembelian: " + error.message, "error");
         return;
       }
       if (data) savedReq = data;
@@ -175,6 +211,7 @@ export default function UserPage({
       item_type: "Sparepart",
       item_name: "",
       quantity: 1,
+      payment_method: "Cash",
       customer_note: "",
     });
     showToast(
@@ -960,33 +997,106 @@ export default function UserPage({
                     <option value="">-- Pilih Item --</option>
                     {orderForm.item_type === "Sparepart"
                       ? spareparts.map((p) => (
-                          <option key={p.id} value={p.name}>
-                            [{p.code}] {p.name} (Stok: {p.stock} Pcs)
+                          <option
+                            key={p.id}
+                            value={p.name}
+                            disabled={Number(p.stock) <= 0}
+                          >
+                            [{p.code}] {p.name} — {formatRupiah(p.price)} (
+                            {Number(p.stock) > 0
+                              ? `Stok: ${p.stock} Pcs`
+                              : "Stok Habis"}
+                            )
                           </option>
                         ))
                       : cars.map((c) => (
-                          <option key={c.id} value={c.name}>
-                            {c.name} (Stok: {c.stock} Unit)
+                          <option
+                            key={c.id}
+                            value={c.name}
+                            disabled={Number(c.stock) <= 0}
+                          >
+                            {c.name} — {formatRupiah(c.price)} (
+                            {Number(c.stock) > 0
+                              ? `Stok: ${c.stock} Unit`
+                              : "Inden / Habis"}
+                            )
                           </option>
                         ))}
                   </select>
                 </div>
 
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                    Jumlah Unit / Pcs
-                  </label>
-                  <input
-                    type="number"
-                    min="1"
-                    required
-                    value={orderForm.quantity}
-                    onChange={(e) =>
-                      setOrderForm({ ...orderForm, quantity: e.target.value })
-                    }
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-stone-50 border border-slate-300 text-xs"
-                  />
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                      Jumlah Unit / Pcs
+                    </label>
+                    <input
+                      type="number"
+                      min="1"
+                      max={
+                        selectedOrderItem
+                          ? Math.max(1, Number(selectedOrderItem.stock || 0))
+                          : undefined
+                      }
+                      required
+                      value={orderForm.quantity}
+                      onChange={(e) =>
+                        setOrderForm({
+                          ...orderForm,
+                          quantity: e.target.value,
+                        })
+                      }
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-stone-50 border border-slate-300 text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                      Metode Pembayaran
+                    </label>
+                    <select
+                      value={orderForm.payment_method}
+                      onChange={(e) =>
+                        setOrderForm({
+                          ...orderForm,
+                          payment_method: e.target.value,
+                        })
+                      }
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-stone-50 border border-slate-300 text-xs font-semibold"
+                    >
+                      <option value="Cash">Cash / Tunai</option>
+                      <option value="Kredit / Leasing">Kredit / Leasing</option>
+                    </select>
+                  </div>
                 </div>
+
+                {selectedOrderItem && (
+                  <div className="p-3.5 rounded-xl bg-stone-50 border border-slate-200 space-y-1.5 text-xs">
+                    <div className="flex items-center justify-between text-slate-500">
+                      <span>Harga Satuan</span>
+                      <span className="font-semibold text-slate-800">
+                        {formatRupiah(selectedOrderItem.price)}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between text-slate-500">
+                      <span>Stok Gudang Tersedia</span>
+                      <span className="font-bold text-emerald-700">
+                        {selectedOrderItem.stock}{" "}
+                        {orderForm.item_type === "Mobil" ? "Unit" : "Pcs"}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between pt-1.5 border-t border-slate-200">
+                      <span className="font-bold text-slate-800">
+                        Estimasi Total
+                      </span>
+                      <span className="font-bold text-sm text-red-600">
+                        {formatRupiah(
+                          Number(selectedOrderItem.price || 0) *
+                            Math.max(1, Number(orderForm.quantity || 1)),
+                        )}
+                      </span>
+                    </div>
+                  </div>
+                )}
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1.5">
@@ -1040,22 +1150,46 @@ export default function UserPage({
                       key={req.id}
                       className="p-4 rounded-xl bg-stone-50 border border-slate-200 space-y-2"
                     >
-                      <div className="flex items-center justify-between">
-                        <span className="font-bold text-sm text-slate-900">
-                          {req.item_name} ({req.quantity}{" "}
-                          {req.item_type === "Mobil" ? "Unit" : "Pcs"})
-                        </span>
-                        <span
-                          className={`px-3 py-0.5 rounded-full text-xs font-bold ${
-                            req.status === "Disetujui"
-                              ? "bg-emerald-100 text-emerald-800"
-                              : req.status === "Ditolak"
-                                ? "bg-red-100 text-red-700"
-                                : "bg-amber-100 text-amber-800"
-                          }`}
-                        >
-                          {req.status}
-                        </span>
+                      <div className="flex items-center justify-between gap-2">
+                        <div>
+                          <span className="font-bold text-sm text-slate-900 block">
+                            {req.item_name} ({req.quantity}{" "}
+                            {req.item_type === "Mobil" ? "Unit" : "Pcs"})
+                          </span>
+                          <span className="text-[11px] text-slate-500">
+                            {req.item_code && req.item_code !== "-"
+                              ? `${req.item_code} • `
+                              : ""}
+                            {req.payment_method || "Cash"}
+                            {Number(req.total_price) > 0
+                              ? ` • Total: ${formatRupiah(req.total_price)}`
+                              : ""}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span
+                            className={`px-3 py-0.5 rounded-full text-xs font-bold ${
+                              req.status === "Disetujui"
+                                ? "bg-emerald-100 text-emerald-800"
+                                : req.status === "Ditolak"
+                                  ? "bg-red-100 text-red-700"
+                                  : "bg-amber-100 text-amber-800"
+                            }`}
+                          >
+                            {req.status}
+                          </span>
+                          {req.status === "Disetujui" && (
+                            <button
+                              type="button"
+                              onClick={() => window.print()}
+                              className="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-red-600 text-white text-[11px] font-semibold inline-flex items-center gap-1 print:hidden"
+                              title="Cetak Bukti Pengajuan"
+                            >
+                              <Printer className="w-3 h-3" />
+                              <span>Cetak</span>
+                            </button>
+                          )}
+                        </div>
                       </div>
                       {req.admin_reply && (
                         <div className="p-2.5 rounded-lg bg-white border border-slate-200 text-xs text-slate-700">
@@ -1452,6 +1586,7 @@ export default function UserPage({
                           item_type: "Mobil",
                           item_name: selectedCar.name,
                           quantity: 1,
+                          payment_method: "Cash",
                           customer_note: "",
                         });
                         setSelectedCar(null);
@@ -1675,6 +1810,7 @@ export default function UserPage({
                     item_type: "Sparepart",
                     item_name: selectedPart.name,
                     quantity: 1,
+                    payment_method: "Cash",
                     customer_note: "",
                   });
                   setSelectedPart(null);

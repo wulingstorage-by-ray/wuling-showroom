@@ -30,6 +30,7 @@ export default function AdminPage({
   setNewCarForm,
   onUpdateCarStock,
   onSwitchPreviewRole,
+  stockSyncTick = 0,
   showToast,
 }) {
   const [adminTab, setAdminTab] = useState("dashboard");
@@ -73,9 +74,110 @@ export default function AdminPage({
     };
 
     fetchAdminTables();
-  }, []);
+  }, [stockSyncTick]);
+
+  const appendTransaction = (trx) => {
+    if (!trx) return;
+    setTransactions((prev) => [trx, ...prev]);
+  };
+
+  const handleQuickStockTransaction = async ({
+    itemType,
+    itemId,
+    transactionType,
+    quantity,
+    note,
+  }) => {
+    const qty = Number(quantity);
+    if (!itemId || !qty || qty < 1) {
+      showToast("Pilih barang dan masukkan jumlah minimal 1!", "error");
+      return false;
+    }
+
+    const delta = transactionType === "Masuk" ? qty : -qty;
+
+    if (itemType === "Mobil") {
+      const target = cars.find((c) => Number(c.id) === Number(itemId));
+      if (!target) return false;
+      if (Number(target.stock || 0) + delta < 0) {
+        showToast(
+          `Stok mobil tidak mencukupi. Stok tersedia: ${target.stock} unit.`,
+          "error",
+        );
+        return false;
+      }
+    } else {
+      const target = spareparts.find((p) => Number(p.id) === Number(itemId));
+      if (!target) return false;
+      if (Number(target.stock || 0) + delta < 0) {
+        showToast(
+          `Stok sparepart tidak mencukupi. Stok tersedia: ${target.stock} pcs.`,
+          "error",
+        );
+        return false;
+      }
+    }
+
+    if (isSupabaseConfigured) {
+      const { data, error } = await supabase.rpc("adjust_inventory_stock", {
+        p_item_type: itemType,
+        p_item_id: Number(itemId),
+        p_delta: delta,
+        p_note: note || "",
+      });
+
+      if (error) {
+        showToast("Gagal mencatat transaksi: " + error.message, "error");
+        return false;
+      }
+
+      if (data) {
+        if (itemType === "Mobil" && setCars) {
+          setCars((prev) =>
+            prev.map((c) =>
+              Number(c.id) === Number(itemId)
+                ? { ...c, stock: data.new_stock }
+                : c,
+            ),
+          );
+        } else if (itemType === "Sparepart") {
+          setSpareparts((prev) =>
+            prev.map((p) =>
+              Number(p.id) === Number(itemId)
+                ? { ...p, stock: data.new_stock }
+                : p,
+            ),
+          );
+        }
+        appendTransaction(data.transaction);
+      }
+    } else {
+      if (itemType === "Mobil" && setCars) {
+        setCars((prev) =>
+          prev.map((c) =>
+            Number(c.id) === Number(itemId)
+              ? { ...c, stock: Math.max(0, Number(c.stock || 0) + delta) }
+              : c,
+          ),
+        );
+      } else {
+        setSpareparts((prev) =>
+          prev.map((p) =>
+            Number(p.id) === Number(itemId)
+              ? { ...p, stock: Math.max(0, Number(p.stock || 0) + delta) }
+              : p,
+          ),
+        );
+      }
+    }
+
+    showToast(`Transaksi barang ${transactionType.toLowerCase()} berhasil dicatat!`);
+    return true;
+  };
 
   const handleUpdateCar = async (updatedCar) => {
+    const prevCar = cars.find((c) => c.id === updatedCar.id);
+    const prevStock = Number(prevCar?.stock ?? updatedCar.stock);
     const payload = {
       name: updatedCar.name,
       category: updatedCar.category,
@@ -83,7 +185,7 @@ export default function AdminPage({
       range_or_engine: updatedCar.range_or_engine,
       transmission: updatedCar.transmission,
       seats: updatedCar.seats,
-      stock: Number(updatedCar.stock),
+      stock: Math.max(0, Number(updatedCar.stock)),
       badge: updatedCar.badge,
       image: updatedCar.image,
       description: updatedCar.description,
@@ -98,6 +200,25 @@ export default function AdminPage({
       if (error) {
         showToast("Gagal memperbarui data mobil: " + error.message, "error");
         return false;
+      }
+
+      const diff = payload.stock - prevStock;
+      if (diff !== 0) {
+        const { data: trxData } = await supabase
+          .from("stock_transactions")
+          .insert([
+            {
+              item_type: "Mobil",
+              item_code: `MBL-${updatedCar.id}`,
+              item_name: payload.name,
+              transaction_type: diff > 0 ? "Masuk" : "Keluar",
+              quantity: Math.abs(diff),
+              note: "Penyesuaian stok via edit unit mobil",
+            },
+          ])
+          .select()
+          .single();
+        if (trxData) appendTransaction(trxData);
       }
     }
 
@@ -123,40 +244,71 @@ export default function AdminPage({
     );
   };
 
-  // Admin membalas permintaan barang Customer (Disetujui / Ditolak + Catatan)
+  // Admin membalas permintaan barang Customer secara atomik (validasi stok + update stok + catat transaksi)
   const handleReplyRequest = async (req, decision, replyNote) => {
     if (isSupabaseConfigured) {
-      const { error } = await supabase
-        .from("item_requests")
-        .update({
-          status: decision,
-          admin_reply: replyNote,
-          admin_read: true,
-          customer_read: false, // Memicu notif baru di sisi Customer
-        })
-        .eq("id", req.id);
+      const { data, error } = await supabase.rpc("process_item_request", {
+        p_request_id: req.id,
+        p_decision: decision,
+        p_admin_reply: replyNote || "",
+      });
 
       if (error) {
-        showToast("Gagal membalas permintaan: " + error.message, "error");
+        showToast(error.message || "Gagal memproses permintaan.", "error");
         return;
       }
+
+      if (data?.request) {
+        setRequests((prev) =>
+          prev.map((r) => (r.id === req.id ? data.request : r)),
+        );
+      }
+
+      if (decision === "Disetujui" && data?.new_stock !== null && data?.new_stock !== undefined) {
+        if (req.item_type === "Mobil" && setCars) {
+          setCars((prev) =>
+            prev.map((c) =>
+              (req.item_id && Number(c.id) === Number(req.item_id)) ||
+              c.name === req.item_name
+                ? { ...c, stock: data.new_stock }
+                : c,
+            ),
+          );
+        } else if (req.item_type === "Sparepart") {
+          setSpareparts((prev) =>
+            prev.map((p) =>
+              (req.item_id && Number(p.id) === Number(req.item_id)) ||
+              p.code === req.item_code ||
+              p.name === req.item_name
+                ? { ...p, stock: data.new_stock }
+                : p,
+            ),
+          );
+        }
+        if (data?.transaction) {
+          appendTransaction(data.transaction);
+        }
+      }
+
+      showToast(
+        `Permintaan ${req.item_name} telah ${decision.toLowerCase()}!`,
+      );
+      return;
     }
 
-    // Jika disetujui, otomatis kurangi stok & catat ke Laporan Barang Keluar
+    // Fallback mode lokal tanpa Supabase
     if (decision === "Disetujui") {
       if (req.item_type === "Mobil") {
         const targetCar = cars.find((c) => c.name === req.item_name);
-        if (targetCar) {
-          const newStock = Math.max(
-            0,
-            Number(targetCar.stock) - Number(req.quantity),
+        if (targetCar && Number(targetCar.stock) < Number(req.quantity)) {
+          showToast(
+            `Stok mobil tidak mencukupi. Tersedia: ${targetCar.stock} unit.`,
+            "error",
           );
-          if (isSupabaseConfigured) {
-            await supabase
-              .from("cars")
-              .update({ stock: newStock })
-              .eq("id", targetCar.id);
-          }
+          return;
+        }
+        if (targetCar) {
+          const newStock = Number(targetCar.stock) - Number(req.quantity);
           setCars(
             cars.map((c) =>
               c.id === targetCar.id ? { ...c, stock: newStock } : c,
@@ -167,17 +319,15 @@ export default function AdminPage({
         const targetPart = spareparts.find(
           (p) => p.code === req.item_code || p.name === req.item_name,
         );
-        if (targetPart) {
-          const newStock = Math.max(
-            0,
-            Number(targetPart.stock) - Number(req.quantity),
+        if (targetPart && Number(targetPart.stock) < Number(req.quantity)) {
+          showToast(
+            `Stok sparepart tidak mencukupi. Tersedia: ${targetPart.stock} pcs.`,
+            "error",
           );
-          if (isSupabaseConfigured) {
-            await supabase
-              .from("spareparts")
-              .update({ stock: newStock })
-              .eq("id", targetPart.id);
-          }
+          return;
+        }
+        if (targetPart) {
+          const newStock = Number(targetPart.stock) - Number(req.quantity);
           setSpareparts(
             spareparts.map((p) =>
               p.id === targetPart.id ? { ...p, stock: newStock } : p,
@@ -186,7 +336,7 @@ export default function AdminPage({
         }
       }
 
-      const newTrx = {
+      appendTransaction({
         id: Date.now(),
         item_type: req.item_type,
         item_code: req.item_code || "-",
@@ -195,21 +345,7 @@ export default function AdminPage({
         quantity: Number(req.quantity),
         note: `Order disetujui untuk ${req.customer_name}`,
         created_at: new Date().toISOString(),
-      };
-
-      if (isSupabaseConfigured) {
-        await supabase.from("stock_transactions").insert([
-          {
-            item_type: newTrx.item_type,
-            item_code: newTrx.item_code,
-            item_name: newTrx.item_name,
-            transaction_type: "Keluar",
-            quantity: newTrx.quantity,
-            note: newTrx.note,
-          },
-        ]);
-      }
-      setTransactions([newTrx, ...transactions]);
+      });
     }
 
     setRequests(
@@ -371,6 +507,8 @@ export default function AdminPage({
           {adminTab === "notifikasi" && (
             <AdminNotifikasi
               requests={requests}
+              cars={cars}
+              spareparts={spareparts}
               onReplyRequest={handleReplyRequest}
               onMarkAdminRead={handleMarkAdminRead}
             />
@@ -394,6 +532,7 @@ export default function AdminPage({
               spareparts={spareparts}
               setSpareparts={setSpareparts}
               partCategories={partCategories}
+              onTransactionLogged={appendTransaction}
               showToast={showToast}
             />
           )}
@@ -403,6 +542,8 @@ export default function AdminPage({
               cars={cars}
               spareparts={spareparts}
               transactions={transactions}
+              onQuickStockTransaction={handleQuickStockTransaction}
+              showToast={showToast}
             />
           )}
 

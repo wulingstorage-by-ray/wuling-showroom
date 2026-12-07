@@ -7,11 +7,45 @@ import {
   RotateCcw,
   AlertTriangle,
   BarChart3,
+  ArrowDownUp,
 } from "lucide-react";
 
-export default function AdminLaporan({ cars, spareparts, transactions }) {
+export default function AdminLaporan({
+  cars,
+  spareparts,
+  transactions,
+  onQuickStockTransaction,
+  showToast,
+}) {
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
+  const [trxForm, setTrxForm] = useState({
+    itemType: "Sparepart",
+    itemId: "",
+    transactionType: "Masuk",
+    quantity: 1,
+    note: "",
+  });
+  const [isSavingTrx, setIsSavingTrx] = useState(false);
+
+  const availableItems = trxForm.itemType === "Mobil" ? cars : spareparts;
+  const selectedTrxItem = availableItems.find(
+    (item) => Number(item.id) === Number(trxForm.itemId),
+  );
+
+  const handleTrxSubmit = async (e) => {
+    e.preventDefault();
+    if (!trxForm.itemId || !onQuickStockTransaction) {
+      if (showToast) showToast("Pilih barang terlebih dahulu!", "error");
+      return;
+    }
+    setIsSavingTrx(true);
+    const ok = await onQuickStockTransaction(trxForm);
+    setIsSavingTrx(false);
+    if (ok) {
+      setTrxForm((prev) => ({ ...prev, quantity: 1, note: "" }));
+    }
+  };
 
   // Filter transaksi berdasarkan tanggal
   const filteredTransactions = transactions.filter((trx) => {
@@ -144,6 +178,136 @@ export default function AdminLaporan({ cars, spareparts, transactions }) {
           </p>
         </div>
       </div>
+
+      {/* Form Catat Barang Masuk / Barang Keluar (Sinkron Gudang Wuling) */}
+      {onQuickStockTransaction && (
+        <div className="bg-white p-6 rounded-2xl border border-slate-200 space-y-4 print:hidden">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h3 className="font-bold text-sm text-slate-900 flex items-center gap-1.5">
+                <ArrowDownUp className="w-4 h-4 text-red-600" />
+                <span>Catat Transaksi Barang Masuk / Keluar Gudang</span>
+              </h3>
+              <p className="text-[11px] text-slate-500">
+                Setiap transaksi otomatis memperbarui stok gudang dan tercatat
+                pada laporan.
+              </p>
+            </div>
+            {selectedTrxItem && (
+              <span className="px-3 py-1 rounded-lg bg-stone-100 text-xs font-bold text-slate-800 self-start">
+                Stok Saat Ini: {selectedTrxItem.stock}{" "}
+                {trxForm.itemType === "Mobil" ? "Unit" : "Pcs"}
+              </span>
+            )}
+          </div>
+
+          <form
+            onSubmit={handleTrxSubmit}
+            className="grid sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end"
+          >
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Jenis Barang
+              </label>
+              <select
+                value={trxForm.itemType}
+                onChange={(e) =>
+                  setTrxForm({
+                    ...trxForm,
+                    itemType: e.target.value,
+                    itemId: "",
+                  })
+                }
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white font-semibold"
+              >
+                <option value="Sparepart">Sparepart</option>
+                <option value="Mobil">Unit Mobil</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Pilih Item
+              </label>
+              <select
+                required
+                value={trxForm.itemId}
+                onChange={(e) =>
+                  setTrxForm({ ...trxForm, itemId: e.target.value })
+                }
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white"
+              >
+                <option value="">-- Pilih Barang --</option>
+                {availableItems.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.code ? `[${item.code}] ` : ""}
+                    {item.name} (Stok: {item.stock})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Tipe & Jumlah
+              </label>
+              <div className="flex gap-2">
+                <select
+                  value={trxForm.transactionType}
+                  onChange={(e) =>
+                    setTrxForm({
+                      ...trxForm,
+                      transactionType: e.target.value,
+                    })
+                  }
+                  className="flex-1 px-2.5 py-2 rounded-xl border border-slate-300 text-xs bg-white font-semibold"
+                >
+                  <option value="Masuk">Masuk (+)</option>
+                  <option value="Keluar">Keluar (-)</option>
+                </select>
+                <input
+                  type="number"
+                  min="1"
+                  max={
+                    trxForm.transactionType === "Keluar" && selectedTrxItem
+                      ? Math.max(1, Number(selectedTrxItem.stock || 0))
+                      : undefined
+                  }
+                  required
+                  value={trxForm.quantity}
+                  onChange={(e) =>
+                    setTrxForm({ ...trxForm, quantity: e.target.value })
+                  }
+                  className="w-20 px-2.5 py-2 rounded-xl border border-slate-300 text-xs"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Keterangan
+              </label>
+              <input
+                type="text"
+                placeholder="Mis. Restock / Pengambilan servis"
+                value={trxForm.note}
+                onChange={(e) =>
+                  setTrxForm({ ...trxForm, note: e.target.value })
+                }
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={isSavingTrx}
+              className="py-2 px-4 rounded-xl bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white text-xs font-semibold transition"
+            >
+              {isSavingTrx ? "Menyimpan..." : "Catat Transaksi"}
+            </button>
+          </form>
+        </div>
+      )}
 
       {/* Filter & Tombol Cetak / Download PDF */}
       <div className="bg-white p-6 rounded-2xl border border-slate-200 space-y-4 print:hidden">
