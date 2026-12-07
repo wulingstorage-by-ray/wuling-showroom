@@ -186,9 +186,7 @@ export default function WelcomePage({
             {currentUser ? (
               <>
                 <button
-                  onClick={() =>
-                    handleNav(currentUser.role === "admin" ? "admin" : "user")
-                  }
+                  onClick={() => handleNav("dashboard")}
                   className="w-full py-2.5 px-4 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm font-semibold flex items-center justify-center gap-2 transition"
                 >
                   <User className="w-4 h-4" />
@@ -265,9 +263,7 @@ export default function WelcomePage({
               {currentUser ? (
                 <>
                   <button
-                    onClick={() =>
-                      handleNav(currentUser.role === "admin" ? "admin" : "user")
-                    }
+                    onClick={() => handleNav("dashboard")}
                     className="px-3.5 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs sm:text-sm font-semibold transition"
                   >
                     Panel {currentUser.role}

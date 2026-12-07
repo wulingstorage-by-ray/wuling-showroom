@@ -61,6 +61,29 @@ export default function App() {
     setTimeout(() => setToast(null), 3500);
   };
 
+  const fetchSharedData = async () => {
+    if (!isSupabaseConfigured) return;
+    try {
+      const { data: carsData, error: carsError } = await supabase
+        .from("cars")
+        .select("*")
+        .order("id", { ascending: true });
+      if (!carsError && carsData) {
+        setCars(carsData);
+      }
+
+      const { data: bookingsData, error: bookingsError } = await supabase
+        .from("bookings")
+        .select("*")
+        .order("id", { ascending: false });
+      if (!bookingsError && bookingsData) {
+        setBookings(bookingsData);
+      }
+    } catch (err) {
+      console.error("Supabase fetch error:", err);
+    }
+  };
+
   useEffect(() => {
     if (!isSupabaseConfigured) return;
 
@@ -99,21 +122,7 @@ export default function App() {
           setActivePage(targetPage);
         }
 
-        const { data: carsData, error: carsError } = await supabase
-          .from("cars")
-          .select("*")
-          .order("id", { ascending: true });
-        if (!carsError && carsData && carsData.length > 0) {
-          setCars(carsData);
-        }
-
-        const { data: bookingsData, error: bookingsError } = await supabase
-          .from("bookings")
-          .select("*")
-          .order("id", { ascending: false });
-        if (!bookingsError && bookingsData) {
-          setBookings(bookingsData);
-        }
+        await fetchSharedData();
       } catch (err) {
         console.error("Supabase init error:", err);
       }
@@ -164,7 +173,16 @@ export default function App() {
         return;
       }
 
-      if (data?.user) {
+      if (data?.user && !data?.session) {
+        setAuthForm({ fullName: "", email: "", password: "" });
+        showToast(
+          "Pendaftaran berhasil! Cek email Anda untuk verifikasi sebelum login.",
+        );
+        setActivePage("login");
+        return;
+      }
+
+      if (data?.user && data?.session) {
         const { error: profileError } = await supabase.from("profiles").upsert({
           id: data.user.id,
           full_name: authForm.fullName,
@@ -174,6 +192,7 @@ export default function App() {
         if (profileError) {
           console.error("Error simpan profile:", profileError);
         }
+        await fetchSharedData();
       }
     }
 
@@ -234,6 +253,7 @@ export default function App() {
           resolvedRole = profile.role || resolvedRole;
           resolvedName = profile.full_name || resolvedName;
         }
+        await fetchSharedData();
       }
     }
 
@@ -258,6 +278,7 @@ export default function App() {
   const handleLogout = async () => {
     if (isSupabaseConfigured) {
       await supabase.auth.signOut();
+      setBookings([]);
     }
     setCurrentUser(null);
     showToast("Kamu telah keluar dari akun.");
@@ -297,7 +318,11 @@ export default function App() {
         ])
         .select();
 
-      if (!error && data && data.length > 0) {
+      if (error) {
+        showToast("Gagal mengajukan Test Drive: " + error.message, "error");
+        return;
+      }
+      if (data && data.length > 0) {
         newBooking.id = data[0].id;
       }
     }
@@ -339,7 +364,11 @@ export default function App() {
         ])
         .select();
 
-      if (!error && data && data.length > 0) {
+      if (error) {
+        showToast("Gagal menambahkan mobil: " + error.message, "error");
+        return;
+      }
+      if (data && data.length > 0) {
         carToAdd.id = data[0].id;
       }
 
@@ -381,7 +410,15 @@ export default function App() {
     const updatedStock = Math.max(0, Number(targetCar.stock || 0) + delta);
 
     if (isSupabaseConfigured) {
-      await supabase.from("cars").update({ stock: updatedStock }).eq("id", id);
+      const { error } = await supabase
+        .from("cars")
+        .update({ stock: updatedStock })
+        .eq("id", id);
+
+      if (error) {
+        showToast("Gagal memperbarui stok mobil: " + error.message, "error");
+        return;
+      }
 
       if (delta !== 0) {
         await supabase.from("stock_transactions").insert([
@@ -403,7 +440,11 @@ export default function App() {
 
   const handleDeleteCar = async (id) => {
     if (isSupabaseConfigured) {
-      await supabase.from("cars").delete().eq("id", id);
+      const { error } = await supabase.from("cars").delete().eq("id", id);
+      if (error) {
+        showToast("Gagal menghapus mobil: " + error.message, "error");
+        return;
+      }
     }
     setCars(cars.filter((c) => c.id !== id));
     showToast("Unit mobil dihapus dari daftar.");
@@ -411,10 +452,14 @@ export default function App() {
 
   const handleUpdateBookingStatus = async (id, newStatus) => {
     if (isSupabaseConfigured) {
-      await supabase
+      const { error } = await supabase
         .from("bookings")
         .update({ status: newStatus })
         .eq("id", id);
+      if (error) {
+        showToast("Gagal memperbarui status booking: " + error.message, "error");
+        return;
+      }
     }
     setBookings(
       bookings.map((b) => (b.id === id ? { ...b, status: newStatus } : b)),
