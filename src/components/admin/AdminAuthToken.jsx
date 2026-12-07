@@ -590,7 +590,8 @@ export default function AdminAuthToken({
           </h3>
           <p className="text-xs text-slate-500">
             Salin dan berikan kode token kepada karyawan yang login menggunakan
-            akun Google agar mereka dapat menukarnya menjadi akun{" "}
+            akun Google agar mereka dapat memasukkannya lewat tombol{" "}
+            <strong>Promo Sale Code</strong> dan beralih menjadi akun{" "}
             <strong>Marketing / HR / Manager / Resepsionis</strong>.
           </p>
         </div>

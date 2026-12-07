@@ -335,7 +335,7 @@ export default function App() {
 
   const handleRedeemToken = async (tokenCode) => {
     if (!isSupabaseConfigured) {
-      showToast("Fitur token membutuhkan koneksi Supabase aktif.", "error");
+      showToast("Promo Sale Code belum tersedia saat ini.", "error");
       return false;
     }
 
@@ -344,7 +344,10 @@ export default function App() {
     });
 
     if (error) {
-      showToast("Token tidak valid: " + error.message, "error");
+      showToast(
+        "Promo Sale Code tidak ditemukan atau tidak berlaku untuk akun ini.",
+        "error",
+      );
       return false;
     }
 

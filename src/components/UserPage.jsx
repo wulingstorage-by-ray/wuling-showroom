@@ -22,7 +22,7 @@ import {
   Send,
   CheckCheck,
   ShoppingBag,
-  KeyRound,
+  Tag,
 } from "lucide-react";
 import {
   supabase,
@@ -405,10 +405,10 @@ export default function UserPage({
             <button
               onClick={() => setIsTokenModalOpen(true)}
               className="px-3 py-2 rounded-xl bg-red-50 hover:bg-red-100 border border-red-200 text-red-700 text-xs font-semibold flex items-center gap-1.5 transition"
-              title="Tukar Token Akses Karyawan dari Admin"
+              title="Masukkan Promo Sale Code"
             >
-              <KeyRound className="w-3.5 h-3.5" />
-              <span className="hidden md:inline">Tukar Token</span>
+              <Tag className="w-3.5 h-3.5" />
+              <span className="hidden md:inline">Promo Sale Code</span>
             </button>
 
             <button
@@ -1690,21 +1690,21 @@ export default function UserPage({
         </div>
       )}
 
-      {/* MODAL TUKAR TOKEN KARYAWAN (UNTUK AKUN LOGIN GOOGLE) */}
+      {/* MODAL PROMO SALE CODE (MASKING SWITCH AKUN KARYAWAN) */}
       {isTokenModalOpen && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl max-w-md w-full overflow-hidden border border-slate-200 shadow-xl">
             <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <div className="w-8 h-8 rounded-lg bg-red-50 text-red-600 flex items-center justify-center">
-                  <KeyRound className="w-4 h-4" />
+                  <Tag className="w-4 h-4" />
                 </div>
                 <div>
                   <h4 className="font-bold text-sm text-slate-900">
-                    Switch Akun Karyawan via Token
+                    Promo Sale Code
                   </h4>
                   <span className="text-[11px] text-slate-500 block">
-                    Login sebagai: {currentUser?.email}
+                    Akun: {currentUser?.email}
                   </span>
                 </div>
               </div>
@@ -1731,21 +1731,20 @@ export default function UserPage({
               className="p-6 space-y-4 text-xs"
             >
               <p className="text-slate-600 leading-relaxed">
-                Jika Anda karyawan (<strong>Marketing</strong>,{" "}
-                <strong>HR</strong>, <strong>Manager</strong>,{" "}
-                <strong>Resepsionis</strong>) yang login menggunakan Google,
-                masukkan kode token dari Admin untuk mengaktifkan email internal
-                & beralih ke Portal Karyawan.
+                Punya kode promo spesial atau kode penawaran khusus dari
+                showroom Wuling? Masukkan{" "}
+                <strong>Promo Sale Code</strong> Anda di bawah ini untuk
+                mengklaim akses penawaran.
               </p>
 
               <div>
                 <label className="block font-semibold text-slate-700 mb-1.5">
-                  Kode Token Akses dari Admin
+                  Kode Promo Sale
                 </label>
                 <input
                   type="text"
                   required
-                  placeholder="Contoh: WLG-HR-01-A9K2M4"
+                  placeholder="Contoh: WLG-PROMO-2026"
                   value={tokenInput}
                   onChange={(e) => setTokenInput(e.target.value.toUpperCase())}
                   className="w-full px-3.5 py-2.5 rounded-xl bg-stone-50 border border-slate-300 font-mono font-bold text-slate-900 focus:outline-none focus:border-red-600 focus:bg-white"
@@ -1759,8 +1758,8 @@ export default function UserPage({
                   className="flex-1 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white font-semibold transition"
                 >
                   {isRedeemingToken
-                    ? "Memverifikasi Token..."
-                    : "Aktifkan & Switch Akun"}
+                    ? "Memeriksa Kode..."
+                    : "Klaim Promo Sale Code"}
                 </button>
                 <button
                   type="button"
