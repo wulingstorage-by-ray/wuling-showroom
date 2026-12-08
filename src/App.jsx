@@ -54,12 +54,11 @@ export default function App() {
     category: "Electric Vehicle",
     price: "",
     range_or_engine: "",
-    transmission: "Automatic EV",
-    seats: "5 Penumpang",
-    stock: 5,
-    badge: "Unit Baru",
-    image:
-      "https://images.unsplash.com/photo-1593941707882-a5bba14938c7?auto=format&fit=crop&w=1000&q=80",
+    transmission: "",
+    seats: "",
+    stock: "",
+    badge: "",
+    image: "",
     description: "",
   });
 
@@ -385,7 +384,10 @@ export default function App() {
       ...newCarForm,
       id: Date.now(),
       price: Number(newCarForm.price),
-      stock: Number(newCarForm.stock),
+      stock: Math.max(0, Number(newCarForm.stock || 0)),
+      image:
+        newCarForm.image?.trim() ||
+        "https://images.unsplash.com/photo-1593941707882-a5bba14938c7?auto=format&fit=crop&w=1000&q=80",
     };
 
     if (isSupabaseConfigured) {
@@ -437,12 +439,11 @@ export default function App() {
       category: "Electric Vehicle",
       price: "",
       range_or_engine: "",
-      transmission: "Automatic EV",
-      seats: "5 Penumpang",
-      stock: 5,
-      badge: "Unit Baru",
-      image:
-        "https://images.unsplash.com/photo-1593941707882-a5bba14938c7?auto=format&fit=crop&w=1000&q=80",
+      transmission: "",
+      seats: "",
+      stock: "",
+      badge: "",
+      image: "",
       description: "",
     });
     showToast("Unit mobil baru berhasil ditambahkan ke showroom!");

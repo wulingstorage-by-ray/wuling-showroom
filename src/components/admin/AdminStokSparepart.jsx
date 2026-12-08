@@ -21,7 +21,7 @@ export default function AdminStokSparepart({
     name: "",
     category: "Komponen EV & Baterai",
     price: "",
-    stock: 10,
+    stock: "",
   });
 
   // Modal Detail & Edit Sparepart
@@ -118,7 +118,7 @@ export default function AdminStokSparepart({
         name: newPartForm.name,
         category: newPartForm.category,
         price: Number(newPartForm.price),
-        stock: Number(newPartForm.stock),
+        stock: Math.max(0, Number(newPartForm.stock || 0)),
       };
 
       let savedItem = { id: Date.now(), ...newItemPayload };
@@ -162,7 +162,7 @@ export default function AdminStokSparepart({
         name: "",
         category: "Komponen EV & Baterai",
         price: "",
-        stock: 10,
+        stock: "",
       });
       showToast(`Sparepart ${savedItem.name} berhasil ditambahkan!`);
     };
@@ -170,7 +170,7 @@ export default function AdminStokSparepart({
     if (requestConfirm) {
       requestConfirm({
         title: "Tambah Sparepart Baru?",
-        message: `Apakah Anda yakin ingin menambahkan sparepart "${newPartForm.name}" (${newPartForm.code.toUpperCase()}, stok ${newPartForm.stock} pcs)?`,
+        message: `Apakah Anda yakin ingin menambahkan sparepart "${newPartForm.name}" (${newPartForm.code.toUpperCase()}, stok ${Number(newPartForm.stock || 0)} pcs)?`,
         confirmLabel: "Ya, Tambah",
         tone: "primary",
         onConfirm: commitAdd,
@@ -332,8 +332,8 @@ export default function AdminStokSparepart({
           <div className="flex gap-2">
             <input
               type="number"
-              min="1"
-              placeholder="Stok"
+              min="0"
+              placeholder="Stok Awal"
               value={newPartForm.stock}
               onChange={(e) =>
                 setNewPartForm({
@@ -341,7 +341,7 @@ export default function AdminStokSparepart({
                   stock: e.target.value,
                 })
               }
-              className="w-20 px-3 py-2 rounded-xl border border-slate-300 text-xs"
+              className="w-24 px-3 py-2 rounded-xl border border-slate-300 text-xs"
             />
             <button
               type="submit"

@@ -3,9 +3,6 @@ import { Plus, Trash2, Eye, Edit3, Save, X, ImagePlus } from "lucide-react";
 import { formatRupiah } from "../../lib/supabaseClient";
 import ModalPortal from "../ModalPortal";
 
-const DEFAULT_CAR_IMAGE =
-  "https://images.unsplash.com/photo-1593941707882-a5bba14938c7?auto=format&fit=crop&w=1000&q=80";
-
 function resizeImageFileToDataUrl(file, maxWidth = 960, quality = 0.82) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -236,17 +233,13 @@ export default function AdminStokMobil({
                     ? "Gambar lokal siap disimpan"
                     : newCarForm.image}
                 </span>
-                {newCarForm.image !== DEFAULT_CAR_IMAGE && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setNewCarForm({ ...newCarForm, image: DEFAULT_CAR_IMAGE })
-                    }
-                    className="text-[11px] font-semibold text-red-600 hover:underline shrink-0"
-                  >
-                    Reset
-                  </button>
-                )}
+              <button
+                type="button"
+                onClick={() => setNewCarForm({ ...newCarForm, image: "" })}
+                className="text-[11px] font-semibold text-red-600 hover:underline shrink-0"
+              >
+                Hapus
+              </button>
               </div>
             )}
           </div>

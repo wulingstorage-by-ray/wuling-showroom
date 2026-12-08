@@ -565,7 +565,7 @@ export default function AdminPage({
     }
     requestConfirm({
       title: "Tambah Unit Mobil Baru?",
-      message: `Apakah Anda yakin ingin menambahkan "${newCarForm.name}" (${newCarForm.category}, stok ${newCarForm.stock}) ke database showroom?`,
+      message: `Apakah Anda yakin ingin menambahkan "${newCarForm.name}" (${newCarForm.category}, stok ${Number(newCarForm.stock || 0)}) ke database showroom?`,
       confirmLabel: "Ya, Tambah Mobil",
       tone: "primary",
       onConfirm: () => handleAddCar(),
