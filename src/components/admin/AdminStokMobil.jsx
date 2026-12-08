@@ -1,7 +1,34 @@
 import React, { useState } from "react";
-import { Plus, Trash2, Eye, Edit3, Save, X } from "lucide-react";
+import { Plus, Trash2, Eye, Edit3, Save, X, ImagePlus } from "lucide-react";
 import { formatRupiah } from "../../lib/supabaseClient";
 import ModalPortal from "../ModalPortal";
+
+const DEFAULT_CAR_IMAGE =
+  "https://images.unsplash.com/photo-1593941707882-a5bba14938c7?auto=format&fit=crop&w=1000&q=80";
+
+function resizeImageFileToDataUrl(file, maxWidth = 960, quality = 0.82) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const scale = img.width > maxWidth ? maxWidth / img.width : 1;
+        const targetW = Math.max(1, Math.round(img.width * scale));
+        const targetH = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement("canvas");
+        canvas.width = targetW;
+        canvas.height = targetH;
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, targetW, targetH);
+        resolve(canvas.toDataURL("image/jpeg", quality));
+      };
+      img.onerror = () => reject(new Error("File gambar tidak valid."));
+      img.src = reader.result;
+    };
+    reader.onerror = () => reject(new Error("Gagal membaca file gambar."));
+    reader.readAsDataURL(file);
+  });
+}
 
 export default function AdminStokMobil({
   cars,
@@ -18,6 +45,28 @@ export default function AdminStokMobil({
   const [selectedCarModal, setSelectedCarModal] = useState(null);
   const [isEditingCar, setIsEditingCar] = useState(false);
   const [editCarForm, setEditCarForm] = useState(null);
+  const [imageUploadError, setImageUploadError] = useState("");
+
+  const handlePickCarImage = async (e, targetMode) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      setImageUploadError("Pilih file gambar (JPG, PNG, WebP).");
+      return;
+    }
+    setImageUploadError("");
+    try {
+      const dataUrl = await resizeImageFileToDataUrl(file);
+      if (targetMode === "new") {
+        setNewCarForm((prev) => ({ ...prev, image: dataUrl }));
+      } else {
+        setEditCarForm((prev) => (prev ? { ...prev, image: dataUrl } : prev));
+      }
+    } catch (err) {
+      setImageUploadError(err.message || "Gagal memproses gambar.");
+    }
+  };
 
   const openCarDetail = (car) => {
     setSelectedCarModal(car);
@@ -148,15 +197,59 @@ export default function AdminStokMobil({
             }
             className="px-3.5 py-2 rounded-xl border border-slate-300 text-xs"
           />
-          <input
-            type="url"
-            placeholder="URL Foto Mobil (https://...)"
-            value={newCarForm.image}
-            onChange={(e) =>
-              setNewCarForm({ ...newCarForm, image: e.target.value })
-            }
-            className="sm:col-span-2 px-3.5 py-2 rounded-xl border border-slate-300 text-xs"
-          />
+          <div className="sm:col-span-2 space-y-2">
+            <div className="flex flex-wrap gap-2">
+              <input
+                type="text"
+                placeholder="URL Foto Mobil (https://...) atau pilih gambar"
+                value={newCarForm.image}
+                onChange={(e) =>
+                  setNewCarForm({ ...newCarForm, image: e.target.value })
+                }
+                className="flex-1 min-w-[200px] px-3.5 py-2 rounded-xl border border-slate-300 text-xs"
+              />
+              <label className="px-3.5 py-2 rounded-xl bg-stone-100 hover:bg-slate-200 border border-slate-300 text-slate-700 font-semibold text-xs inline-flex items-center gap-1.5 cursor-pointer transition shrink-0">
+                <ImagePlus className="w-3.5 h-3.5 text-red-600" />
+                <span>Pilih Image</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => handlePickCarImage(e, "new")}
+                  className="hidden"
+                />
+              </label>
+            </div>
+            {imageUploadError && (
+              <p className="text-[11px] text-red-600 font-semibold">
+                {imageUploadError}
+              </p>
+            )}
+            {newCarForm.image && (
+              <div className="flex items-center gap-3 p-2 rounded-xl bg-stone-50 border border-slate-200">
+                <img
+                  src={newCarForm.image}
+                  alt="Preview mobil baru"
+                  className="w-16 h-10 rounded-lg object-cover bg-slate-200 shrink-0"
+                />
+                <span className="text-[11px] text-slate-500 truncate flex-1">
+                  {newCarForm.image.startsWith("data:image/")
+                    ? "Gambar lokal siap disimpan"
+                    : newCarForm.image}
+                </span>
+                {newCarForm.image !== DEFAULT_CAR_IMAGE && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setNewCarForm({ ...newCarForm, image: DEFAULT_CAR_IMAGE })
+                    }
+                    className="text-[11px] font-semibold text-red-600 hover:underline shrink-0"
+                  >
+                    Reset
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
           <input
             type="text"
             placeholder="Deskripsi singkat kendaraan..."
@@ -561,21 +654,40 @@ export default function AdminStokMobil({
                         className="w-full px-3.5 py-2 rounded-xl border border-slate-300"
                       />
                     </div>
-                    <div className="sm:col-span-2">
-                      <label className="block font-semibold text-slate-700 mb-1">
-                        URL Foto Mobil
+                    <div className="sm:col-span-2 space-y-2">
+                      <label className="block font-semibold text-slate-700">
+                        Foto Mobil (URL atau Pilih Image)
                       </label>
-                      <input
-                        type="url"
-                        value={editCarForm.image || ""}
-                        onChange={(e) =>
-                          setEditCarForm({
-                            ...editCarForm,
-                            image: e.target.value,
-                          })
-                        }
-                        className="w-full px-3.5 py-2 rounded-xl border border-slate-300"
-                      />
+                      <div className="flex flex-wrap gap-2">
+                        <input
+                          type="text"
+                          value={editCarForm.image || ""}
+                          onChange={(e) =>
+                            setEditCarForm({
+                              ...editCarForm,
+                              image: e.target.value,
+                            })
+                          }
+                          className="flex-1 min-w-[200px] px-3.5 py-2 rounded-xl border border-slate-300"
+                        />
+                        <label className="px-3.5 py-2 rounded-xl bg-stone-100 hover:bg-slate-200 border border-slate-300 text-slate-700 font-semibold text-xs inline-flex items-center gap-1.5 cursor-pointer transition shrink-0">
+                          <ImagePlus className="w-3.5 h-3.5 text-red-600" />
+                          <span>Pilih Image</span>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            onChange={(e) => handlePickCarImage(e, "edit")}
+                            className="hidden"
+                          />
+                        </label>
+                      </div>
+                      {editCarForm.image && (
+                        <img
+                          src={editCarForm.image}
+                          alt="Preview edit mobil"
+                          className="w-28 h-16 rounded-xl object-cover border border-slate-200"
+                        />
+                      )}
                     </div>
                     <div className="sm:col-span-2">
                       <label className="block font-semibold text-slate-700 mb-1">

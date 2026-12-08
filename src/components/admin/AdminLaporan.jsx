@@ -8,6 +8,8 @@ import {
   AlertTriangle,
   BarChart3,
   ArrowDownUp,
+  Search,
+  PackageCheck,
 } from "lucide-react";
 
 export default function AdminLaporan({
@@ -20,6 +22,9 @@ export default function AdminLaporan({
 }) {
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
+  const [stockCheckQuery, setStockCheckQuery] = useState("");
+  const [stockCheckType, setStockCheckType] = useState("Semua");
+  const [stockCheckStatus, setStockCheckStatus] = useState("Semua");
   const [trxForm, setTrxForm] = useState({
     itemType: "Sparepart",
     itemId: "",
@@ -79,18 +84,43 @@ export default function AdminLaporan({
     ...cars.map((c) => ({
       code: `MBL-${c.id}`,
       name: c.name,
+      itemType: "Mobil",
       category: c.category,
       stock: Number(c.stock || 0),
-      unit: "Unit",
+      unit: "unit",
+      location: "CABANG WULING KRAMATJATI",
     })),
     ...spareparts.map((p) => ({
       code: p.code,
       name: p.name,
+      itemType: "Sparepart",
       category: p.category,
       stock: Number(p.stock || 0),
-      unit: "Pcs",
+      unit: "pcs",
+      location: "CABANG WULING KRAMATJATI",
     })),
   ];
+
+  const getStockStatus = (stock) => {
+    if (stock <= 0) return "Habis";
+    if (stock <= 3) return "Menipis";
+    return "Tersedia";
+  };
+
+  const filteredInventory = allInventory.filter((item) => {
+    const q = stockCheckQuery.trim().toLowerCase();
+    const matchQuery =
+      !q ||
+      item.name.toLowerCase().includes(q) ||
+      item.code.toLowerCase().includes(q) ||
+      item.category.toLowerCase().includes(q);
+    const matchType =
+      stockCheckType === "Semua" || item.itemType === stockCheckType;
+    const status = getStockStatus(item.stock);
+    const matchStatus =
+      stockCheckStatus === "Semua" || status === stockCheckStatus;
+    return matchQuery && matchType && matchStatus;
+  });
 
   const totalJenisBarang = allInventory.length;
   const totalStokSaatIni = allInventory.reduce((s, item) => s + item.stock, 0);
@@ -152,40 +182,106 @@ export default function AdminLaporan({
     window.print();
   };
 
-  const handleDownloadCsv = () => {
-    const headers = [
-      "Tanggal",
-      "Tipe Transaksi",
-      "Jenis",
-      "Kode",
-      "Nama Barang",
-      "Jumlah",
-      "Keterangan",
-    ];
-    const rows = filteredTransactions.map((t) => [
-      new Date(t.created_at || Date.now()).toLocaleDateString("id-ID"),
-      t.transaction_type,
-      t.item_type,
-      t.item_code || "-",
-      `"${t.item_name}"`,
-      t.quantity,
-      `"${t.note || "-"}"`,
-    ]);
+  const formatDateDash = (isoStr) => {
+    const d = isoStr ? new Date(isoStr) : new Date();
+    const dd = String(d.getDate()).padStart(2, "0");
+    const mm = String(d.getMonth() + 1).padStart(2, "0");
+    const yyyy = d.getFullYear();
+    return `${dd}-${mm}-${yyyy}`;
+  };
 
-    const csvContent =
-      "data:text/csv;charset=utf-8," +
-      [headers.join(","), ...rows.map((e) => e.join(","))].join("\n");
-    const encodedUri = encodeURI(csvContent);
+  const formatDateTimeDash = (dateObj = new Date()) => {
+    const dd = String(dateObj.getDate()).padStart(2, "0");
+    const mm = String(dateObj.getMonth() + 1).padStart(2, "0");
+    const yyyy = dateObj.getFullYear();
+    const hh = String(dateObj.getHours()).padStart(2, "0");
+    const mi = String(dateObj.getMinutes()).padStart(2, "0");
+    return `${dd}-${mm}-${yyyy} ${hh}:${mi}`;
+  };
+
+  const periodLabel = `${startDate ? formatDateDash(startDate) : "Semua tanggal"} sampai ${endDate ? formatDateDash(endDate) : "Sekarang"}`;
+  const printedAtLabel = formatDateTimeDash();
+
+  const escapeCsvCell = (val) => {
+    const str = String(val ?? "");
+    if (str.includes(",") || str.includes('"') || str.includes("\n")) {
+      return `"${str.replace(/"/g, '""')}"`;
+    }
+    return str;
+  };
+
+  const handleDownloadCsv = () => {
+    const rows = [
+      ["WULING MOTORS", "", "", "", "", "", "", ""],
+      ["LAPORAN PERSEDIAAN DAN TRANSAKSI GUDANG", "", "", "", "", "", "", ""],
+      [`Periode: ${periodLabel}`, "", "", "", "", "", "", ""],
+      [`Dicetak pada: ${printedAtLabel}`, "", "", "", "", "", "", ""],
+      ["RINGKASAN LAPORAN", "", "", "", "", "", "", ""],
+      ["Total Jenis Barang", totalJenisBarang, "", "", "", "", "", ""],
+      ["Total Stok Saat Ini", totalStokSaatIni, "", "", "", "", "", ""],
+      ["Total Transaksi", totalTransaksi, "", "", "", "", "", ""],
+      ["Total Barang Masuk", totalBarangMasuk, "", "", "", "", "", ""],
+      ["Total Barang Keluar", totalBarangKeluar, "", "", "", "", "", ""],
+      ["DATA PERSEDIAAN BARANG", "", "", "", "", "", "", ""],
+      [
+        "No",
+        "Kode Barang",
+        "Nama Barang",
+        "Kategori",
+        "Stok",
+        "Satuan",
+        "Lokasi",
+        "Status",
+      ],
+      ...allInventory.map((item, idx) => [
+        idx + 1,
+        item.code,
+        item.name,
+        item.category.toUpperCase(),
+        item.stock,
+        item.unit,
+        item.location,
+        getStockStatus(item.stock),
+      ]),
+      ["RIWAYAT TRANSAKSI GUDANG", "", "", "", "", "", "", ""],
+      [
+        "ID Transaksi",
+        "Tanggal",
+        "Kode Barang",
+        "Nama Barang",
+        "Jenis",
+        "Jumlah",
+        "Admin",
+        "Keterangan",
+      ],
+      ...filteredTransactions.map((t) => [
+        t.id,
+        formatDateDash(t.created_at),
+        t.item_code || "-",
+        t.item_name,
+        t.transaction_type,
+        t.quantity,
+        "Administrator Wuling",
+        t.note || "-",
+      ]),
+    ];
+
+    const csvBody =
+      "\uFEFF" + rows.map((r) => r.map(escapeCsvCell).join(",")).join("\n");
+    const blob = new Blob([csvBody], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
-    link.setAttribute("href", encodedUri);
+    link.setAttribute("href", url);
     link.setAttribute("download", "Laporan_Gudang_Wuling_2026.csv");
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    URL.revokeObjectURL(url);
   };
 
   return (
-    <div className="space-y-8 print:space-y-6">
+    <>
+    <div className="space-y-8 print:hidden">
       {/* Header Judul Laporan */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
@@ -585,6 +681,119 @@ export default function AdminLaporan({
         </div>
       </div>
 
+      {/* Cek Ketersediaan Stok di Gudang (Unit Mobil & Sparepart) */}
+      <div className="bg-white p-6 rounded-2xl border border-slate-200 space-y-4">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div>
+            <h3 className="font-bold text-base text-slate-900 flex items-center gap-2">
+              <PackageCheck className="w-4 h-4 text-red-600" />
+              <span>Cek Ketersediaan Stok Gudang (Mobil & Sparepart)</span>
+            </h3>
+            <p className="text-xs text-slate-500">
+              Pantau stok real-time unit mobil maupun suku cadang di Cabang Wuling Kramat Jati.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                placeholder="Cari kode / nama..."
+                value={stockCheckQuery}
+                onChange={(e) => setStockCheckQuery(e.target.value)}
+                className="pl-8 pr-3 py-1.5 rounded-xl bg-stone-50 border border-slate-200 text-xs focus:outline-none focus:border-red-600"
+              />
+            </div>
+
+            <select
+              value={stockCheckType}
+              onChange={(e) => setStockCheckType(e.target.value)}
+              className="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-semibold"
+            >
+              <option value="Semua">Semua Jenis</option>
+              <option value="Mobil">Unit Mobil</option>
+              <option value="Sparepart">Sparepart</option>
+            </select>
+
+            <select
+              value={stockCheckStatus}
+              onChange={(e) => setStockCheckStatus(e.target.value)}
+              className="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-semibold"
+            >
+              <option value="Semua">Semua Status</option>
+              <option value="Tersedia">Tersedia</option>
+              <option value="Menipis">Menipis (&le; 3)</option>
+              <option value="Habis">Habis (0)</option>
+            </select>
+          </div>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="bg-slate-900 text-white">
+              <tr>
+                <th className="p-3 rounded-tl-lg">No</th>
+                <th className="p-3">Kode</th>
+                <th className="p-3">Nama Barang</th>
+                <th className="p-3">Kategori</th>
+                <th className="p-3">Stok</th>
+                <th className="p-3">Satuan</th>
+                <th className="p-3">Lokasi</th>
+                <th className="p-3 rounded-tr-lg">Status</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {filteredInventory.length === 0 ? (
+                <tr>
+                  <td colSpan={8} className="p-6 text-center text-slate-400 italic">
+                    Tidak ada item gudang yang cocok dengan filter.
+                  </td>
+                </tr>
+              ) : (
+                filteredInventory.map((item, idx) => {
+                  const status = getStockStatus(item.stock);
+                  return (
+                    <tr key={`${item.itemType}-${item.code}`}>
+                      <td className="p-3">{idx + 1}</td>
+                      <td className="p-3 font-mono font-semibold text-slate-700">
+                        {item.code}
+                      </td>
+                      <td className="p-3 font-semibold text-slate-900">
+                        {item.name}
+                      </td>
+                      <td className="p-3 text-slate-600 uppercase">
+                        {item.category}
+                      </td>
+                      <td className="p-3 font-bold text-slate-900">
+                        {item.stock}
+                      </td>
+                      <td className="p-3 text-slate-600">{item.unit}</td>
+                      <td className="p-3 text-slate-500 text-[11px]">
+                        {item.location}
+                      </td>
+                      <td className="p-3">
+                        <span
+                          className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                            status === "Tersedia"
+                              ? "bg-emerald-50 text-emerald-700"
+                              : status === "Menipis"
+                                ? "bg-amber-100 text-amber-800"
+                                : "bg-red-100 text-red-700"
+                          }`}
+                        >
+                          {status}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
       {/* Tabel Daftar Barang Stok Menipis */}
       <div className="bg-white p-6 rounded-2xl border border-slate-200 space-y-4">
         <div className="flex items-center justify-between">
@@ -707,5 +916,177 @@ export default function AdminLaporan({
         </div>
       </div>
     </div>
+
+    {/* TEMPLATE CETAK / DOWNLOAD PDF RESMI (WULING MOTORS) */}
+    <div className="hidden print:block text-slate-900 font-sans text-[11px] bg-white">
+      <div className="text-center space-y-0.5 pb-3 border-b-2 border-red-600">
+        <h1 className="text-xl font-extrabold tracking-widest text-slate-900">
+          WULING MOTORS
+        </h1>
+        <p className="text-xs font-bold tracking-wide text-slate-700">
+          LAPORAN PERSEDIAAN DAN TRANSAKSI GUDANG
+        </p>
+        <p className="text-[10px] text-slate-500">Periode: {periodLabel}</p>
+        <p className="text-[10px] text-slate-500">
+          Dicetak pada: {printedAtLabel}
+        </p>
+      </div>
+
+      {/* 4 Kotak Ringkasan */}
+      <div className="grid grid-cols-4 gap-3 my-4">
+        <div className="border border-slate-200 rounded-lg p-3 text-center bg-stone-50">
+          <span className="text-[10px] text-slate-500 block">
+            Total Jenis Barang
+          </span>
+          <strong className="text-lg font-extrabold text-slate-900">
+            {totalJenisBarang}
+          </strong>
+        </div>
+        <div className="border border-slate-200 rounded-lg p-3 text-center bg-stone-50">
+          <span className="text-[10px] text-slate-500 block">
+            Total Stok Saat Ini
+          </span>
+          <strong className="text-lg font-extrabold text-slate-900">
+            {totalStokSaatIni}
+          </strong>
+        </div>
+        <div className="border border-slate-200 rounded-lg p-3 text-center bg-stone-50">
+          <span className="text-[10px] text-slate-500 block">
+            Total Barang Masuk
+          </span>
+          <strong className="text-lg font-extrabold text-emerald-700">
+            {totalBarangMasuk}
+          </strong>
+        </div>
+        <div className="border border-slate-200 rounded-lg p-3 text-center bg-stone-50">
+          <span className="text-[10px] text-slate-500 block">
+            Total Barang Keluar
+          </span>
+          <strong className="text-lg font-extrabold text-red-600">
+            {totalBarangKeluar}
+          </strong>
+        </div>
+      </div>
+
+      {/* DATA PERSEDIAAN BARANG SAAT INI */}
+      <div className="mt-4 space-y-2">
+        <div className="bg-slate-100 border-l-4 border-red-600 px-3 py-1.5 font-bold text-[11px] uppercase tracking-wide text-slate-900">
+          DATA PERSEDIAAN BARANG SAAT INI
+        </div>
+        <table className="w-full border-collapse text-[10px]">
+          <thead>
+            <tr className="bg-slate-800 text-white text-left">
+              <th className="p-2 border border-slate-700">No</th>
+              <th className="p-2 border border-slate-700">Kode</th>
+              <th className="p-2 border border-slate-700">Nama Barang</th>
+              <th className="p-2 border border-slate-700">Kategori</th>
+              <th className="p-2 border border-slate-700 text-center">Stok</th>
+              <th className="p-2 border border-slate-700 text-center">Satuan</th>
+              <th className="p-2 border border-slate-700">Lokasi</th>
+              <th className="p-2 border border-slate-700 text-center">Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {allInventory.map((item, idx) => {
+              const status = getStockStatus(item.stock);
+              return (
+                <tr key={`print-inv-${item.code}`} className="border-b border-slate-200">
+                  <td className="p-1.5 border border-slate-200">{idx + 1}</td>
+                  <td className="p-1.5 border border-slate-200 font-mono">
+                    {item.code}
+                  </td>
+                  <td className="p-1.5 border border-slate-200 font-semibold uppercase">
+                    {item.name}
+                  </td>
+                  <td className="p-1.5 border border-slate-200 uppercase">
+                    {item.category}
+                  </td>
+                  <td className="p-1.5 border border-slate-200 text-center font-bold">
+                    {item.stock}
+                  </td>
+                  <td className="p-1.5 border border-slate-200 text-center">
+                    {item.unit}
+                  </td>
+                  <td className="p-1.5 border border-slate-200">
+                    {item.location}
+                  </td>
+                  <td
+                    className={`p-1.5 border border-slate-200 text-center font-bold ${
+                      status === "Tersedia"
+                        ? "text-emerald-700"
+                        : status === "Menipis"
+                          ? "text-amber-600"
+                          : "text-red-600"
+                    }`}
+                  >
+                    {status}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      {/* RIWAYAT TRANSAKSI GUDANG */}
+      <div className="mt-5 space-y-2">
+        <div className="bg-slate-100 border-l-4 border-red-600 px-3 py-1.5 font-bold text-[11px] uppercase tracking-wide text-slate-900">
+          RIWAYAT TRANSAKSI GUDANG
+        </div>
+        <table className="w-full border-collapse text-[10px]">
+          <thead>
+            <tr className="bg-slate-800 text-white text-left">
+              <th className="p-2 border border-slate-700">No</th>
+              <th className="p-2 border border-slate-700">Tanggal</th>
+              <th className="p-2 border border-slate-700">Kode Barang</th>
+              <th className="p-2 border border-slate-700">Nama Barang</th>
+              <th className="p-2 border border-slate-700 text-center">Jenis</th>
+              <th className="p-2 border border-slate-700 text-center">Jumlah</th>
+              <th className="p-2 border border-slate-700">Admin</th>
+              <th className="p-2 border border-slate-700">Keterangan</th>
+            </tr>
+          </thead>
+          <tbody>
+            {filteredTransactions.map((trx, idx) => (
+              <tr key={`print-trx-${trx.id}`} className="border-b border-slate-200">
+                <td className="p-1.5 border border-slate-200">{idx + 1}</td>
+                <td className="p-1.5 border border-slate-200">
+                  {formatDateDash(trx.created_at)}
+                </td>
+                <td className="p-1.5 border border-slate-200 font-mono">
+                  {trx.item_code || "-"}
+                </td>
+                <td className="p-1.5 border border-slate-200 font-semibold uppercase">
+                  {trx.item_name}
+                </td>
+                <td
+                  className={`p-1.5 border border-slate-200 text-center font-bold uppercase ${
+                    trx.transaction_type === "Masuk"
+                      ? "text-emerald-700"
+                      : "text-red-600"
+                  }`}
+                >
+                  {trx.transaction_type}
+                </td>
+                <td className="p-1.5 border border-slate-200 text-center font-bold">
+                  {trx.quantity}
+                </td>
+                <td className="p-1.5 border border-slate-200">
+                  Administrator Wuling
+                </td>
+                <td className="p-1.5 border border-slate-200">
+                  {trx.note || "-"}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <div className="mt-4 pt-2 border-t border-slate-200 text-right text-[9px] text-slate-400">
+        Laporan Gudang Wuling | Halaman 1
+      </div>
+    </div>
+    </>
   );
 }

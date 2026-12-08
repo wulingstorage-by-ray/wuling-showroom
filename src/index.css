@@ -69,3 +69,16 @@
   background-size: 800px 100%;
   animation: wulingShimmer 1.4s infinite linear;
 }
+
+@media print {
+  @page {
+    size: A4 landscape;
+    margin: 10mm;
+  }
+
+  body {
+    background: #ffffff !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}

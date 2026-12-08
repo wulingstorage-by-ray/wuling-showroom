@@ -24,6 +24,10 @@ import {
   ShoppingBag,
   RefreshCw,
   Printer,
+  Boxes,
+  MessageCircle,
+  Copy,
+  Check,
 } from "lucide-react";
 import {
   supabase,
@@ -37,7 +41,55 @@ import {
   DashboardCardsSkeleton,
   NotificationListSkeleton,
   CatalogGridSkeleton,
+  TablePanelSkeleton,
 } from "./Skeletons";
+
+const SHOWROOM_WA_CONTACTS = [
+  {
+    id: "sales-ev",
+    name: "Andi Pratama",
+    role: "Senior Sales Executive (Unit EV & Hybrid)",
+    hours: "Senin - Minggu • 08:30 - 17:30 WIB",
+    phoneDisplay: "0812-8800-1122",
+    waNumber: "6281288001122",
+    note: "Konsultasi harga OTR, promo EV, simulasi kredit & inden unit terbaru.",
+    defaultMessage:
+      "Halo Mas Andi (Sales Wuling Kramat Jati), saya ingin konsultasi unit mobil & promo terbaru.",
+  },
+  {
+    id: "sales-testdrive",
+    name: "Sinta Dewi",
+    role: "Customer Relations & Test Drive Advisor",
+    hours: "Senin - Sabtu • 09:00 - 17:00 WIB",
+    phoneDisplay: "0813-9900-3344",
+    waNumber: "6281399003344",
+    note: "Penjadwalan Test Drive di showroom maupun kunjungan ke rumah/kantor.",
+    defaultMessage:
+      "Halo Mbak Sinta, saya ingin menjadwalkan sesi Test Drive unit Wuling.",
+  },
+  {
+    id: "sparepart-gudang",
+    name: "Raka Wijaya",
+    role: "PIC Gudang & Suku Cadang Resmi",
+    hours: "Senin - Sabtu • 08:30 - 16:30 WIB",
+    phoneDisplay: "0857-7700-5566",
+    waNumber: "6285777005566",
+    note: "Cek ketersediaan sparepart, home charger 7kW, oli & estimasi pemesanan.",
+    defaultMessage:
+      "Halo Mas Raka (Gudang Sparepart Wuling), saya ingin menanyakan ketersediaan suku cadang.",
+  },
+  {
+    id: "service-bengkel",
+    name: "Dimas Putra",
+    role: "Service Advisor & Emergency 24 Jam",
+    hours: "Setiap Hari • Layanan Darurat 24 Jam",
+    phoneDisplay: "0821-6600-7788",
+    waNumber: "6282166007788",
+    note: "Booking servis berkala, pengecekan baterai EV & bantuan darurat jalan raya.",
+    defaultMessage:
+      "Halo Mas Dimas (Servis Wuling Kramat Jati), saya ingin konsultasi layanan servis kendaraan.",
+  },
+];
 
 export default function UserPage({
   cars,
@@ -73,6 +125,12 @@ export default function UserPage({
   // Filter Katalog Sparepart
   const [selectedPartCat, setSelectedPartCat] = useState("Semua");
   const [partSearch, setPartSearch] = useState("");
+
+  // Cek Ketersediaan Stok Gudang & Kontak WA
+  const [stockCheckQuery, setStockCheckQuery] = useState("");
+  const [stockCheckType, setStockCheckType] = useState("Semua");
+  const [stockCheckStatus, setStockCheckStatus] = useState("Semua");
+  const [copiedPhoneId, setCopiedPhoneId] = useState(null);
 
   // Modal Interaktif Detail Mobil & Simulasi Kredit
   const [selectedCar, setSelectedCar] = useState(null);
@@ -198,6 +256,7 @@ export default function UserPage({
     if (
       tab === "mobil" ||
       tab === "sparepart" ||
+      tab === "cek-stok" ||
       tab === "pengajuan" ||
       tab === "notifikasi"
     ) {
@@ -499,6 +558,17 @@ export default function UserPage({
               <span>Sparepart</span>
             </button>
             <button
+              onClick={() => switchTab("cek-stok")}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition ${
+                activeTab === "cek-stok"
+                  ? "bg-white text-red-600 shadow-xs"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              <Boxes className="w-3.5 h-3.5" />
+              <span>Cek Stok</span>
+            </button>
+            <button
               onClick={() => switchTab("pengajuan")}
               className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition ${
                 activeTab === "pengajuan"
@@ -507,7 +577,7 @@ export default function UserPage({
               }`}
             >
               <ShoppingBag className="w-3.5 h-3.5" />
-              <span>Pengajuan Barang</span>
+              <span>Pengajuan</span>
             </button>
             <button
               onClick={() => switchTab("test-drive")}
@@ -524,6 +594,17 @@ export default function UserPage({
                   {userBookings.length}
                 </span>
               )}
+            </button>
+            <button
+              onClick={() => switchTab("kontak")}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition ${
+                activeTab === "kontak"
+                  ? "bg-white text-red-600 shadow-xs"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              <MessageCircle className="w-3.5 h-3.5 text-emerald-600" />
+              <span>Kontak WA</span>
             </button>
           </nav>
 
@@ -588,9 +669,11 @@ export default function UserPage({
         key={activeTab}
         className="flex-1 max-w-6xl w-full mx-auto px-5 sm:px-6 py-8 space-y-10 animate-enter"
       >
-        {isLoadingUserResources && activeTab !== "beranda" ? (
+        {isLoadingUserResources && activeTab !== "beranda" && activeTab !== "kontak" ? (
           activeTab === "notifikasi" ? (
             <NotificationListSkeleton count={3} />
+          ) : activeTab === "cek-stok" ? (
+            <TablePanelSkeleton rows={6} />
           ) : activeTab === "mobil" || activeTab === "sparepart" ? (
             <CatalogGridSkeleton count={6} />
           ) : (
@@ -1714,6 +1797,349 @@ export default function UserPage({
                   ))}
                 </div>
               )}
+            </div>
+          </section>
+        )}
+
+        {/* TAB 7: CEK KETERSEDIAAN STOK GUDANG (MOBIL & SPAREPART) */}
+        {activeTab === "cek-stok" && (() => {
+          const allWarehouseItems = [
+            ...cars.map((c) => ({
+              id: c.id,
+              code: `MBL-${c.id}`,
+              itemType: "Mobil",
+              name: c.name,
+              category: c.category,
+              price: Number(c.price || 0),
+              stock: Number(c.stock || 0),
+              unit: "Unit",
+              location: "CABANG WULING KRAMATJATI",
+            })),
+            ...spareparts.map((p) => ({
+              id: p.id,
+              code: p.code,
+              itemType: "Sparepart",
+              name: p.name,
+              category: p.category,
+              price: Number(p.price || 0),
+              stock: Number(p.stock || 0),
+              unit: "Pcs",
+              location: "CABANG WULING KRAMATJATI",
+            })),
+          ];
+
+          const getStatusLabel = (stock) => {
+            if (stock <= 0) return "Habis";
+            if (stock <= 3) return "Menipis";
+            return "Tersedia";
+          };
+
+          const filteredStock = allWarehouseItems.filter((item) => {
+            const q = stockCheckQuery.trim().toLowerCase();
+            const matchQuery =
+              !q ||
+              item.name.toLowerCase().includes(q) ||
+              item.code.toLowerCase().includes(q) ||
+              item.category.toLowerCase().includes(q);
+            const matchType =
+              stockCheckType === "Semua" || item.itemType === stockCheckType;
+            const status = getStatusLabel(item.stock);
+            const matchStatus =
+              stockCheckStatus === "Semua" || status === stockCheckStatus;
+            return matchQuery && matchType && matchStatus;
+          });
+
+          const readyCarsCount = cars.filter((c) => Number(c.stock) > 0).length;
+          const readyPartsCount = spareparts.filter(
+            (p) => Number(p.stock) > 0,
+          ).length;
+          const lowOrEmptyCount = allWarehouseItems.filter(
+            (i) => i.stock <= 3,
+          ).length;
+
+          return (
+            <section className="space-y-6">
+              <div className="bg-white p-6 rounded-2xl border border-slate-200 space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2">
+                      <Boxes className="w-5 h-5 text-red-600" />
+                      <span>Cek Ketersediaan Stok Gudang</span>
+                    </h2>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      Cek langsung ketersediaan unit mobil & suku cadang asli di
+                      Gudang Cabang Wuling Kramat Jati secara real-time.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleRefreshUser}
+                    className="px-4 py-2 rounded-xl bg-stone-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold inline-flex items-center gap-1.5 transition self-start"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" />
+                    <span>Refresh Stok</span>
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+                  <div className="p-4 rounded-xl bg-stone-50 border border-slate-200">
+                    <span className="text-[11px] text-slate-500 block">
+                      Total Item Gudang
+                    </span>
+                    <strong className="text-xl font-bold text-slate-900">
+                      {allWarehouseItems.length} Item
+                    </strong>
+                  </div>
+                  <div className="p-4 rounded-xl bg-emerald-50/70 border border-emerald-200">
+                    <span className="text-[11px] text-emerald-700 block">
+                      Model Mobil Ready
+                    </span>
+                    <strong className="text-xl font-bold text-emerald-800">
+                      {readyCarsCount} / {cars.length}
+                    </strong>
+                  </div>
+                  <div className="p-4 rounded-xl bg-sky-50/70 border border-sky-200">
+                    <span className="text-[11px] text-sky-700 block">
+                      Sparepart Ready
+                    </span>
+                    <strong className="text-xl font-bold text-sky-800">
+                      {readyPartsCount} / {spareparts.length}
+                    </strong>
+                  </div>
+                  <div className="p-4 rounded-xl bg-amber-50/70 border border-amber-200">
+                    <span className="text-[11px] text-amber-800 block">
+                      Stok Menipis / Habis
+                    </span>
+                    <strong className="text-xl font-bold text-amber-900">
+                      {lowOrEmptyCount} Item
+                    </strong>
+                  </div>
+                </div>
+
+                <div className="grid sm:grid-cols-3 gap-3 pt-1">
+                  <div className="relative">
+                    <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      placeholder="Cari kode (WL-...) atau nama barang..."
+                      value={stockCheckQuery}
+                      onChange={(e) => setStockCheckQuery(e.target.value)}
+                      className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-stone-50 border border-slate-200 text-xs focus:outline-none focus:border-red-600 focus:bg-white"
+                    />
+                  </div>
+                  <select
+                    value={stockCheckType}
+                    onChange={(e) => setStockCheckType(e.target.value)}
+                    className="px-3.5 py-2.5 rounded-xl bg-stone-50 border border-slate-200 text-xs font-semibold"
+                  >
+                    <option value="Semua">Semua Jenis (Mobil & Sparepart)</option>
+                    <option value="Mobil">Unit Mobil</option>
+                    <option value="Sparepart">Sparepart</option>
+                  </select>
+                  <select
+                    value={stockCheckStatus}
+                    onChange={(e) => setStockCheckStatus(e.target.value)}
+                    className="px-3.5 py-2.5 rounded-xl bg-stone-50 border border-slate-200 text-xs font-semibold"
+                  >
+                    <option value="Semua">Semua Status Stok</option>
+                    <option value="Tersedia">Tersedia (&gt; 3)</option>
+                    <option value="Menipis">Menipis (&le; 3)</option>
+                    <option value="Habis">Habis / Inden (0)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-slate-900 text-white">
+                      <tr>
+                        <th className="p-3.5">Kode</th>
+                        <th className="p-3.5">Jenis</th>
+                        <th className="p-3.5">Nama Barang</th>
+                        <th className="p-3.5">Harga</th>
+                        <th className="p-3.5">Stok Tersedia</th>
+                        <th className="p-3.5">Status</th>
+                        <th className="p-3.5 text-right">Aksi</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {filteredStock.length === 0 ? (
+                        <tr>
+                          <td
+                            colSpan={7}
+                            className="p-8 text-center text-slate-400"
+                          >
+                            Tidak ada item gudang yang sesuai dengan pencarian Anda.
+                          </td>
+                        </tr>
+                      ) : (
+                        filteredStock.map((item) => {
+                          const status = getStatusLabel(item.stock);
+                          return (
+                            <tr
+                              key={`${item.itemType}-${item.code}`}
+                              className="hover:bg-stone-50/70"
+                            >
+                              <td className="p-3.5 font-mono font-semibold text-slate-600">
+                                {item.code}
+                              </td>
+                              <td className="p-3.5">
+                                <span
+                                  className={`px-2 py-0.5 rounded-md text-[11px] font-bold ${
+                                    item.itemType === "Mobil"
+                                      ? "bg-red-50 text-red-700"
+                                      : "bg-sky-50 text-sky-700"
+                                  }`}
+                                >
+                                  {item.itemType}
+                                </span>
+                              </td>
+                              <td className="p-3.5">
+                                <div className="font-semibold text-slate-900">
+                                  {item.name}
+                                </div>
+                                <div className="text-[11px] text-slate-400">
+                                  {item.category} • {item.location}
+                                </div>
+                              </td>
+                              <td className="p-3.5 font-semibold text-slate-800">
+                                {formatRupiah(item.price)}
+                              </td>
+                              <td className="p-3.5 font-bold text-slate-900">
+                                {item.stock} {item.unit}
+                              </td>
+                              <td className="p-3.5">
+                                <span
+                                  className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                                    status === "Tersedia"
+                                      ? "bg-emerald-50 text-emerald-700"
+                                      : status === "Menipis"
+                                        ? "bg-amber-100 text-amber-800"
+                                        : "bg-red-100 text-red-700"
+                                  }`}
+                                >
+                                  {status}
+                                </span>
+                              </td>
+                              <td className="p-3.5 text-right">
+                                <button
+                                  type="button"
+                                  disabled={item.stock === 0}
+                                  onClick={() => {
+                                    setOrderForm({
+                                      item_type: item.itemType,
+                                      item_name: item.name,
+                                      quantity: 1,
+                                      payment_method: "Cash",
+                                      customer_note: "",
+                                    });
+                                    switchTab("pengajuan");
+                                  }}
+                                  className="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 disabled:opacity-40 text-white font-semibold transition"
+                                >
+                                  {item.stock === 0 ? "Habis" : "Ajukan"}
+                                </button>
+                              </td>
+                            </tr>
+                          );
+                        })
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </section>
+          );
+        })()}
+
+        {/* TAB 8: KONTAK WHATSAPP SHOWROOM */}
+        {activeTab === "kontak" && (
+          <section className="space-y-6">
+            <div className="bg-white p-6 rounded-2xl border border-slate-200 space-y-2">
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs font-bold">
+                <MessageCircle className="w-3.5 h-3.5" />
+                <span>Layanan Konsultasi WhatsApp Resmi</span>
+              </div>
+              <h2 className="text-xl font-bold text-slate-900">
+                Hubungi Tim Wuling Showroom Kramat Jati
+              </h2>
+              <p className="text-xs text-slate-500 max-w-2xl">
+                Pilih kontak PIC WhatsApp sesuai kebutuhan Anda (pembelian
+                unit, jadwal Test Drive, ketersediaan sparepart gudang, maupun
+                booking servis).
+              </p>
+            </div>
+
+            <div className="grid md:grid-cols-2 gap-5">
+              {SHOWROOM_WA_CONTACTS.map((c) => (
+                <div
+                  key={c.id}
+                  className="bg-white p-6 rounded-2xl border border-slate-200 hover:border-emerald-300 transition space-y-4 flex flex-col justify-between"
+                >
+                  <div className="space-y-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <span className="text-[11px] font-bold uppercase tracking-wide text-red-600 block">
+                          {c.role}
+                        </span>
+                        <h3 className="text-base font-bold text-slate-900 mt-0.5">
+                          {c.name}
+                        </h3>
+                      </div>
+                      <span className="px-2.5 py-1 rounded-lg bg-stone-100 text-slate-700 font-mono text-xs font-semibold shrink-0">
+                        {c.phoneDisplay}
+                      </span>
+                    </div>
+
+                    <p className="text-xs text-slate-600 leading-relaxed">
+                      {c.note}
+                    </p>
+                    <p className="text-[11px] text-slate-400 flex items-center gap-1">
+                      <Clock className="w-3.5 h-3.5" />
+                      <span>{c.hours}</span>
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-2 pt-2 border-t border-slate-100">
+                    <a
+                      href={`https://wa.me/${c.waNumber}?text=${encodeURIComponent(c.defaultMessage)}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="flex-1 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center justify-center gap-2 transition"
+                    >
+                      <MessageCircle className="w-4 h-4" />
+                      <span>Chat WhatsApp</span>
+                    </a>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          await navigator.clipboard.writeText(c.phoneDisplay);
+                          setCopiedPhoneId(c.id);
+                          setTimeout(() => setCopiedPhoneId(null), 2000);
+                          showToast(`Nomor ${c.name} disalin ke clipboard!`);
+                        } catch {
+                          showToast("Gagal menyalin nomor.", "error");
+                        }
+                      }}
+                      className="px-3.5 py-2.5 rounded-xl border border-slate-300 hover:bg-stone-50 text-slate-700 text-xs font-semibold inline-flex items-center gap-1.5 transition"
+                    >
+                      {copiedPhoneId === c.id ? (
+                        <>
+                          <Check className="w-3.5 h-3.5 text-emerald-600" />
+                          <span>Disalin</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="w-3.5 h-3.5" />
+                          <span>Salin No</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </div>
+              ))}
             </div>
           </section>
         )}
