@@ -82,22 +82,22 @@ begin
 end;
 $$;
 
--- 4. Drop obsolete Karyawan / Role Token / Vault RPCs, helpers & tables
-drop function if exists public.redeem_role_token(text);
-drop function if exists public.admin_switch_user_role(uuid, text, text, text);
-drop function if exists public.admin_bulk_switch_users(uuid[], text);
-drop function if exists public.verify_admin_vault_code(text);
-drop function if exists public.update_admin_vault_code(text, text);
-
-drop function if exists private.next_sequential_work_email(text, text, uuid);
-drop function if exists private.role_for_division(text);
-drop function if exists private.domain_for_division(text);
-drop function if exists private.derive_division_from_email(text);
-drop function if exists private.is_karyawan();
-
+-- 4. Drop obsolete tables FIRST (with CASCADE), then obsolete RPCs & helpers
 drop table if exists public.role_tokens cascade;
 drop table if exists public.employees cascade;
 drop table if exists private.admin_secrets cascade;
+
+drop function if exists public.redeem_role_token(text) cascade;
+drop function if exists public.admin_switch_user_role(uuid, text, text, text) cascade;
+drop function if exists public.admin_bulk_switch_users(uuid[], text) cascade;
+drop function if exists public.verify_admin_vault_code(text) cascade;
+drop function if exists public.update_admin_vault_code(text, text) cascade;
+
+drop function if exists private.next_sequential_work_email(text, text, uuid) cascade;
+drop function if exists private.role_for_division(text) cascade;
+drop function if exists private.domain_for_division(text) cascade;
+drop function if exists private.derive_division_from_email(text) cascade;
+drop function if exists private.is_karyawan() cascade;
 
 -- 5. Enable Supabase Realtime for live Admin <-> User notifications
 do $$
