@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import {
   PanelLeftClose,
   PanelLeftOpen,
@@ -6,19 +6,22 @@ import {
   LogOut,
   Bell,
   AlertTriangle,
+  RefreshCw,
   X,
 } from "lucide-react";
 import { supabase, isSupabaseConfigured } from "../lib/supabaseClient";
-import { INITIAL_SPAREPARTS, INITIAL_EMPLOYEES } from "./admin/adminData";
+import { INITIAL_SPAREPARTS } from "./admin/adminData";
 import AdminSidebar from "./admin/AdminSidebar";
 import AdminDashboard from "./admin/AdminDashboard";
 import AdminStokMobil from "./admin/AdminStokMobil";
 import AdminStokSparepart from "./admin/AdminStokSparepart";
-import AdminKaryawan from "./admin/AdminKaryawan";
 import AdminNotifikasi from "./admin/AdminNotifikasi";
 import AdminLaporan from "./admin/AdminLaporan";
-import AdminAuthToken from "./admin/AdminAuthToken";
-import { DashboardCardsSkeleton } from "./Skeletons";
+import {
+  DashboardCardsSkeleton,
+  NotificationListSkeleton,
+  TablePanelSkeleton,
+} from "./Skeletons";
 
 export default function AdminPage({
   cars,
@@ -32,7 +35,7 @@ export default function AdminPage({
   newCarForm,
   setNewCarForm,
   onUpdateCarStock,
-  onSwitchPreviewRole,
+  onRefreshSharedData,
   stockSyncTick = 0,
   showToast,
 }) {
@@ -40,9 +43,6 @@ export default function AdminPage({
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [spareparts, setSpareparts] = useState(
     isSupabaseConfigured ? [] : INITIAL_SPAREPARTS,
-  );
-  const [employees, setEmployees] = useState(
-    isSupabaseConfigured ? [] : INITIAL_EMPLOYEES,
   );
   const [requests, setRequests] = useState([]);
   const [transactions, setTransactions] = useState([]);
@@ -79,34 +79,76 @@ export default function AdminPage({
     }
   };
 
+  const fetchAdminTables = useCallback(async ({ showSkeleton = false } = {}) => {
+    if (!isSupabaseConfigured) return;
+    if (showSkeleton) setIsLoadingAdmin(true);
+    try {
+      const [partsRes, reqRes, trxRes] = await Promise.all([
+        supabase.from("spareparts").select("*").order("id", { ascending: false }),
+        supabase.from("item_requests").select("*").order("id", { ascending: false }),
+        supabase
+          .from("stock_transactions")
+          .select("*")
+          .order("id", { ascending: false }),
+      ]);
+
+      if (partsRes.data) setSpareparts(partsRes.data);
+      if (reqRes.data) setRequests(reqRes.data);
+      if (trxRes.data) setTransactions(trxRes.data);
+    } catch (err) {
+      console.error("Gagal mengambil data admin:", err);
+    } finally {
+      setIsLoadingAdmin(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchAdminTables({ showSkeleton: true });
+  }, [fetchAdminTables, stockSyncTick]);
+
+  // Realtime notifikasi masuk untuk Admin
   useEffect(() => {
     if (!isSupabaseConfigured) return;
 
-    const fetchAdminTables = async () => {
-      try {
-        const [partsRes, empRes, reqRes, trxRes] = await Promise.all([
-          supabase.from("spareparts").select("*").order("id", { ascending: false }),
-          supabase.from("employees").select("*").order("id", { ascending: false }),
-          supabase.from("item_requests").select("*").order("id", { ascending: false }),
-          supabase
-            .from("stock_transactions")
-            .select("*")
-            .order("id", { ascending: false }),
-        ]);
+    const channel = supabase
+      .channel("admin-live-notifs")
+      .on(
+        "postgres_changes",
+        { event: "INSERT", schema: "public", table: "item_requests" },
+        (payload) => {
+          const newReq = payload.new;
+          if (!newReq) return;
+          setRequests((prev) =>
+            prev.some((r) => r.id === newReq.id) ? prev : [newReq, ...prev],
+          );
+          if (showToast) {
+            showToast(
+              `Notifikasi baru: ${newReq.customer_name} mengajukan ${newReq.item_name}!`,
+            );
+          }
+        },
+      )
+      .on(
+        "postgres_changes",
+        { event: "INSERT", schema: "public", table: "bookings" },
+        (payload) => {
+          const newBooking = payload.new;
+          if (!newBooking) return;
+          if (onRefreshSharedData) onRefreshSharedData();
+          if (showToast) {
+            showToast(
+              `Booking Test Drive baru: ${newBooking.customer_name} (${newBooking.car_name})!`,
+            );
+          }
+        },
+      )
+      .subscribe();
 
-        if (partsRes.data) setSpareparts(partsRes.data);
-        if (empRes.data) setEmployees(empRes.data);
-        if (reqRes.data) setRequests(reqRes.data);
-        if (trxRes.data) setTransactions(trxRes.data);
-      } catch (err) {
-        console.error("Gagal mengambil data admin:", err);
-      } finally {
-        setIsLoadingAdmin(false);
-      }
+    return () => {
+      supabase.removeChannel(channel);
     };
-
-    fetchAdminTables();
-  }, [stockSyncTick]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const appendTransaction = (trx) => {
     if (!trx) return;
@@ -409,16 +451,47 @@ export default function AdminPage({
     (sum, p) => sum + Number(p.stock || 0),
     0,
   );
-  const activeEmployeesCount = employees.filter(
-    (e) => e.status === "Aktif",
-  ).length;
   const unreadNotifCount = requests.filter((r) => !r.admin_read).length;
+  const pendingRequestsCount = requests.filter(
+    (r) => r.status === "Pending",
+  ).length;
+  const pendingBookingsCount = bookings.filter(
+    (b) => b.status === "Pending",
+  ).length;
 
   const switchAdminTab = (tab) => {
     setAdminTab(tab);
+    if (tab === "notifikasi" || tab === "laporan" || tab === "stok-sparepart") {
+      fetchAdminTables({ showSkeleton: true });
+    }
     if (window.innerWidth < 1024) {
       setIsSidebarOpen(false);
     }
+  };
+
+  const handleRefreshAdmin = async () => {
+    await fetchAdminTables({ showSkeleton: true });
+    if (onRefreshSharedData) await onRefreshSharedData();
+    showToast("Data Admin & notifikasi berhasil diperbarui!");
+  };
+
+  const confirmMarkAllAdminRead = () => {
+    requestConfirm({
+      title: "Tandai Semua Notifikasi Dibaca?",
+      message: `Apakah Anda yakin menandai seluruh ${unreadNotifCount} notifikasi permintaan barang sudah dibaca?`,
+      confirmLabel: "Ya, Tandai Semua",
+      tone: "primary",
+      onConfirm: async () => {
+        if (isSupabaseConfigured) {
+          await supabase
+            .from("item_requests")
+            .update({ admin_read: true })
+            .eq("admin_read", false);
+        }
+        setRequests((prev) => prev.map((r) => ({ ...r, admin_read: true })));
+        showToast("Semua notifikasi ditandai sudah dibaca.");
+      },
+    });
   };
 
   const confirmLogout = () => {
@@ -516,8 +589,6 @@ export default function AdminPage({
     if (adminTab === "stok-mobil") return "Manajemen Stok Mobil";
     if (adminTab === "stok-sparepart") return "Manajemen Stok Sparepart";
     if (adminTab === "laporan") return "Laporan Gudang & Grafik";
-    if (adminTab === "karyawan") return "Data Karyawan Showroom";
-    if (adminTab === "auth-token") return "Auth & Token Switch Akun";
     return "Panel Admin";
   };
 
@@ -530,7 +601,6 @@ export default function AdminPage({
         setIsSidebarOpen={setIsSidebarOpen}
         totalCarUnits={totalCarUnits}
         totalSparepartUnits={totalSparepartUnits}
-        employeesCount={employees.length}
         unreadNotifCount={unreadNotifCount}
         handleLogout={confirmLogout}
       />
@@ -567,8 +637,20 @@ export default function AdminPage({
               </div>
             </div>
 
-            {/* KANAN ATAS: LONCENG NOTIF + ICON PROFIL + NAMA AKUN + LOGOUT */}
+            {/* KANAN ATAS: REFRESH + LONCENG NOTIF + ICON PROFIL + NAMA AKUN + LOGOUT */}
             <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={handleRefreshAdmin}
+                disabled={isLoadingAdmin}
+                className="p-2.5 rounded-xl bg-stone-50 hover:bg-slate-100 border border-slate-200 text-slate-700 transition"
+                title="Muat ulang data & notifikasi"
+              >
+                <RefreshCw
+                  className={`w-4 h-4 ${isLoadingAdmin ? "animate-spin" : ""}`}
+                />
+              </button>
+
               <button
                 onClick={() => switchAdminTab("notifikasi")}
                 className="relative p-2.5 rounded-xl bg-stone-50 hover:bg-red-50 border border-slate-200 text-slate-700 hover:text-red-600 transition"
@@ -613,20 +695,30 @@ export default function AdminPage({
           className="flex-1 max-w-6xl w-full mx-auto px-5 sm:px-8 py-8 space-y-8 animate-enter"
         >
           {isLoadingAdmin ? (
-            <DashboardCardsSkeleton count={4} />
+            adminTab === "notifikasi" ? (
+              <NotificationListSkeleton count={3} />
+            ) : adminTab === "stok-mobil" ||
+              adminTab === "stok-sparepart" ||
+              adminTab === "laporan" ? (
+              <TablePanelSkeleton rows={5} />
+            ) : (
+              <DashboardCardsSkeleton count={4} />
+            )
           ) : (
             <>
               {adminTab === "dashboard" && (
-            <AdminDashboard
-              cars={cars}
-              spareparts={spareparts}
-              employees={employees}
-              bookings={bookings}
-              carCategories={carCategories}
-              partCategories={partCategories}
-              totalCarUnits={totalCarUnits}
-              totalSparepartUnits={totalSparepartUnits}
-                  activeEmployeesCount={activeEmployeesCount}
+                <AdminDashboard
+                  cars={cars}
+                  spareparts={spareparts}
+                  bookings={bookings}
+                  requests={requests}
+                  carCategories={carCategories}
+                  partCategories={partCategories}
+                  totalCarUnits={totalCarUnits}
+                  totalSparepartUnits={totalSparepartUnits}
+                  unreadNotifCount={unreadNotifCount}
+                  pendingRequestsCount={pendingRequestsCount}
+                  pendingBookingsCount={pendingBookingsCount}
                   switchAdminTab={switchAdminTab}
                   handleUpdateBookingStatus={confirmUpdateBookingStatus}
                 />
@@ -635,10 +727,13 @@ export default function AdminPage({
               {adminTab === "notifikasi" && (
                 <AdminNotifikasi
                   requests={requests}
+                  bookings={bookings}
                   cars={cars}
                   spareparts={spareparts}
                   onReplyRequest={confirmReplyRequest}
                   onMarkAdminRead={confirmMarkAdminRead}
+                  onMarkAllAdminRead={confirmMarkAllAdminRead}
+                  onUpdateBookingStatus={confirmUpdateBookingStatus}
                 />
               )}
 
@@ -673,26 +768,6 @@ export default function AdminPage({
                   spareparts={spareparts}
                   transactions={transactions}
                   onQuickStockTransaction={handleQuickStockTransaction}
-                  requestConfirm={requestConfirm}
-                  showToast={showToast}
-                />
-              )}
-
-              {adminTab === "karyawan" && (
-                <AdminKaryawan
-                  employees={employees}
-                  setEmployees={setEmployees}
-                  requestConfirm={requestConfirm}
-                  showToast={showToast}
-                />
-              )}
-
-              {adminTab === "auth-token" && (
-                <AdminAuthToken
-                  employees={employees}
-                  setEmployees={setEmployees}
-                  currentUser={currentUser}
-                  onSwitchPreviewRole={onSwitchPreviewRole}
                   requestConfirm={requestConfirm}
                   showToast={showToast}
                 />

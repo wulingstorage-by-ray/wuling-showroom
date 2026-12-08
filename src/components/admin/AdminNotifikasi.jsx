@@ -7,17 +7,22 @@ import {
   Package,
   Clock,
   AlertTriangle,
+  Calendar,
 } from "lucide-react";
 import { formatRupiah } from "../../lib/supabaseClient";
 
 export default function AdminNotifikasi({
-  requests,
+  requests = [],
+  bookings = [],
   cars = [],
   spareparts = [],
   onReplyRequest,
   onMarkAdminRead,
+  onMarkAllAdminRead,
+  onUpdateBookingStatus,
 }) {
   const [replyNotes, setReplyNotes] = useState({});
+  const [filterMode, setFilterMode] = useState("Semua");
 
   const getCurrentStock = (req) => {
     if (req.item_type === "Mobil") {
@@ -38,42 +43,146 @@ export default function AdminNotifikasi({
   };
 
   const unreadCount = requests.filter((r) => !r.admin_read).length;
+  const pendingBookings = bookings.filter((b) => b.status === "Pending");
+
+  const filteredRequests = requests.filter((req) => {
+    if (filterMode === "Belum Dibaca") return !req.admin_read;
+    if (filterMode === "Pending") return req.status === "Pending";
+    if (filterMode === "Selesai") return req.status !== "Pending";
+    return true;
+  });
 
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-xl font-bold text-slate-900">Notifikasi Admin</h2>
-        <p className="text-xs text-slate-500">
-          Informasi permintaan / order barang dari Customer.
-        </p>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 className="text-xl font-bold text-slate-900">Notifikasi Admin</h2>
+          <p className="text-xs text-slate-500">
+            Informasi permintaan pembelian barang & pengajuan Test Drive dari Customer.
+          </p>
+        </div>
+
+        {unreadCount > 0 && onMarkAllAdminRead && (
+          <button
+            type="button"
+            onClick={onMarkAllAdminRead}
+            className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-red-600 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition self-start"
+          >
+            <CheckCheck className="w-3.5 h-3.5" />
+            <span>Tandai Semua Dibaca ({unreadCount})</span>
+          </button>
+        )}
       </div>
 
       {/* Kartu Counter Notifikasi Belum Dibaca */}
-      <div className="bg-white p-5 rounded-2xl border border-slate-200 border-l-4 border-l-red-600 flex items-center justify-between">
-        <div>
-          <span className="text-xs font-bold text-slate-600 block">
-            Notifikasi Belum Dibaca
-          </span>
-          <span className="text-3xl font-bold text-red-600 mt-1 block">
-            {unreadCount}
-          </span>
+      <div className="grid sm:grid-cols-2 gap-4">
+        <div className="bg-white p-5 rounded-2xl border border-slate-200 border-l-4 border-l-red-600 flex items-center justify-between">
+          <div>
+            <span className="text-xs font-bold text-slate-600 block">
+              Permintaan Belum Dibaca
+            </span>
+            <span className="text-3xl font-bold text-red-600 mt-1 block">
+              {unreadCount}
+            </span>
+          </div>
+          <div className="w-11 h-11 rounded-2xl bg-red-50 text-red-600 flex items-center justify-center">
+            <Bell className="w-5 h-5" />
+          </div>
         </div>
-        <div className="w-11 h-11 rounded-2xl bg-red-50 text-red-600 flex items-center justify-center">
-          <Bell className="w-5 h-5" />
+
+        <div className="bg-white p-5 rounded-2xl border border-slate-200 border-l-4 border-l-amber-500 flex items-center justify-between">
+          <div>
+            <span className="text-xs font-bold text-slate-600 block">
+              Test Drive Menunggu Konfirmasi
+            </span>
+            <span className="text-3xl font-bold text-amber-600 mt-1 block">
+              {pendingBookings.length}
+            </span>
+          </div>
+          <div className="w-11 h-11 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center">
+            <Calendar className="w-5 h-5" />
+          </div>
         </div>
       </div>
 
+      {/* Notifikasi Pengajuan Test Drive Pending */}
+      {pendingBookings.length > 0 && onUpdateBookingStatus && (
+        <div className="bg-white p-6 rounded-2xl border border-amber-200 space-y-4">
+          <div className="flex items-center gap-2">
+            <Calendar className="w-4 h-4 text-amber-600" />
+            <h3 className="font-bold text-sm text-slate-900">
+              Notifikasi Pengajuan Test Drive Baru ({pendingBookings.length})
+            </h3>
+          </div>
+
+          <div className="space-y-3">
+            {pendingBookings.map((b) => (
+              <div
+                key={b.id}
+                className="p-4 rounded-xl bg-amber-50/50 border border-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
+              >
+                <div className="space-y-0.5">
+                  <div className="font-bold text-slate-900">
+                    {b.customer_name} • {b.car_name}
+                  </div>
+                  <div className="text-slate-600">
+                    Jadwal: <strong>{b.booking_date}</strong> ({b.booking_time}) • HP:{" "}
+                    <strong>{b.phone}</strong>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => onUpdateBookingStatus(b.id, "Confirmed")}
+                    className="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold transition"
+                  >
+                    Setujui
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onUpdateBookingStatus(b.id, "Rejected")}
+                    className="px-3.5 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-red-50 hover:text-red-600 text-slate-700 font-semibold transition"
+                  >
+                    Tolak
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Filter Pills Permintaan Barang */}
+      <div className="flex flex-wrap gap-2">
+        {["Semua", "Belum Dibaca", "Pending", "Selesai"].map((mode) => (
+          <button
+            key={mode}
+            type="button"
+            onClick={() => setFilterMode(mode)}
+            className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold border transition ${
+              filterMode === mode
+                ? "bg-red-600 border-red-600 text-white"
+                : "bg-white border-slate-200 text-slate-600 hover:bg-stone-100"
+            }`}
+          >
+            {mode}
+          </button>
+        ))}
+      </div>
+
       {/* Daftar Notifikasi Permintaan Barang */}
-      {requests.length === 0 ? (
+      {filteredRequests.length === 0 ? (
         <div className="bg-white p-10 rounded-2xl border border-dashed border-slate-200 text-center space-y-2">
           <Package className="w-8 h-8 text-slate-400 mx-auto" />
           <p className="text-xs font-semibold text-slate-700">
-            Belum ada permintaan barang masuk dari Customer
+            {requests.length === 0
+              ? "Belum ada permintaan barang masuk dari Customer"
+              : `Tidak ada notifikasi pada filter "${filterMode}"`}
           </p>
         </div>
       ) : (
         <div className="space-y-4">
-          {requests.map((req) => (
+          {filteredRequests.map((req) => (
             <div
               key={req.id}
               className={`bg-white p-6 rounded-2xl border transition space-y-4 ${
@@ -118,27 +227,28 @@ export default function AdminNotifikasi({
                         ? ` • Total: ${formatRupiah(req.total_price)}`
                         : ""}
                     </div>
-                    {req.status === "Pending" && (() => {
-                      const avail = getCurrentStock(req);
-                      if (avail === null) return null;
-                      const insufficient = avail < Number(req.quantity);
-                      return (
-                        <div
-                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-semibold mt-1 ${
-                            insufficient
-                              ? "bg-red-50 text-red-700"
-                              : "bg-emerald-50 text-emerald-700"
-                          }`}
-                        >
-                          {insufficient && <AlertTriangle className="w-3 h-3" />}
-                          <span>
-                            Stok Gudang Tersedia: {avail}{" "}
-                            {req.item_type === "Mobil" ? "Unit" : "Pcs"}
-                            {insufficient ? " (Tidak mencukupi)" : ""}
-                          </span>
-                        </div>
-                      );
-                    })()}
+                    {req.status === "Pending" &&
+                      (() => {
+                        const avail = getCurrentStock(req);
+                        if (avail === null) return null;
+                        const insufficient = avail < Number(req.quantity);
+                        return (
+                          <div
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-semibold mt-1 ${
+                              insufficient
+                                ? "bg-red-50 text-red-700"
+                                : "bg-emerald-50 text-emerald-700"
+                            }`}
+                          >
+                            {insufficient && <AlertTriangle className="w-3 h-3" />}
+                            <span>
+                              Stok Gudang Tersedia: {avail}{" "}
+                              {req.item_type === "Mobil" ? "Unit" : "Pcs"}
+                              {insufficient ? " (Tidak mencukupi)" : ""}
+                            </span>
+                          </div>
+                        );
+                      })()}
                     <div>
                       Customer: <strong>{req.customer_name}</strong> (
                       {req.customer_email})
@@ -150,9 +260,7 @@ export default function AdminNotifikasi({
                   <div className="text-[11px] text-slate-400 flex items-center gap-1 pt-1">
                     <Clock className="w-3 h-3" />
                     <span>
-                      {new Date(req.created_at || Date.now()).toLocaleString(
-                        "id-ID",
-                      )}
+                      {new Date(req.created_at || "").toLocaleString("id-ID")}
                     </span>
                   </div>
                 </div>

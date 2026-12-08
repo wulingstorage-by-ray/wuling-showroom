@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import {
   LogOut,
   Calendar,
@@ -22,7 +22,7 @@ import {
   Send,
   CheckCheck,
   ShoppingBag,
-  Tag,
+  RefreshCw,
   Printer,
 } from "lucide-react";
 import {
@@ -32,7 +32,11 @@ import {
 } from "../lib/supabaseClient";
 import { INITIAL_SPAREPARTS } from "./admin/adminData";
 import WulingLogo from "./WulingLogo";
-import { DashboardCardsSkeleton } from "./Skeletons";
+import {
+  DashboardCardsSkeleton,
+  NotificationListSkeleton,
+  CatalogGridSkeleton,
+} from "./Skeletons";
 
 export default function UserPage({
   cars,
@@ -40,18 +44,24 @@ export default function UserPage({
   currentUser,
   handleLogout,
   onCreateBooking,
-  onRedeemToken,
   onRefreshCatalog,
   showToast,
 }) {
   const [activeTab, setActiveTab] = useState("beranda");
-  const [isTokenModalOpen, setIsTokenModalOpen] = useState(false);
-  const [tokenInput, setTokenInput] = useState("");
-  const [isRedeemingToken, setIsRedeemingToken] = useState(false);
   const [spareparts, setSpareparts] = useState(
     isSupabaseConfigured ? [] : INITIAL_SPAREPARTS,
   );
   const [myRequests, setMyRequests] = useState([]);
+  const [readBookingIds, setReadBookingIds] = useState(() => {
+    try {
+      const saved = localStorage.getItem(
+        `wuling_read_bookings_${currentUser?.email || "guest"}`,
+      );
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
   const [isLoadingUserResources, setIsLoadingUserResources] =
     useState(isSupabaseConfigured);
 
@@ -91,41 +101,96 @@ export default function UserPage({
     customer_note: "",
   });
 
-  const fetchUserResources = async () => {
-    if (!isSupabaseConfigured) return;
-    try {
-      const { data: partsData } = await supabase
-        .from("spareparts")
-        .select("*")
-        .order("id", { ascending: false });
-      if (partsData && partsData.length > 0) {
-        setSpareparts(partsData);
-      }
-
-      if (currentUser?.email) {
-        const { data: reqData } = await supabase
-          .from("item_requests")
+  const fetchUserResources = useCallback(
+    async ({ showSkeleton = false } = {}) => {
+      if (!isSupabaseConfigured) return;
+      if (showSkeleton) setIsLoadingUserResources(true);
+      try {
+        const { data: partsData } = await supabase
+          .from("spareparts")
           .select("*")
-          .eq("customer_email", currentUser.email)
           .order("id", { ascending: false });
-        if (reqData) setMyRequests(reqData);
+        if (partsData && partsData.length > 0) {
+          setSpareparts(partsData);
+        }
+
+        if (currentUser?.email) {
+          const { data: reqData } = await supabase
+            .from("item_requests")
+            .select("*")
+            .eq("customer_email", currentUser.email)
+            .order("id", { ascending: false });
+          if (reqData) setMyRequests(reqData);
+        }
+      } catch (err) {
+        console.error("Gagal memuat data customer:", err);
+      } finally {
+        setIsLoadingUserResources(false);
       }
-    } catch (err) {
-      console.error("Gagal memuat data customer:", err);
-    } finally {
-      setIsLoadingUserResources(false);
-    }
-  };
+    },
+    [currentUser?.email],
+  );
 
   useEffect(() => {
-    fetchUserResources();
-  }, [currentUser]);
+    fetchUserResources({ showSkeleton: true });
+  }, [fetchUserResources]);
+
+  // Realtime notifikasi update dari Admin (item_requests & bookings)
+  useEffect(() => {
+    if (!isSupabaseConfigured || !currentUser?.email) return;
+    const lowerEmail = currentUser.email.toLowerCase();
+
+    const channel = supabase
+      .channel(`user-live-notifs-${lowerEmail}`)
+      .on(
+        "postgres_changes",
+        { event: "UPDATE", schema: "public", table: "item_requests" },
+        (payload) => {
+          const updated = payload.new;
+          if (!updated || (updated.customer_email || "").toLowerCase() !== lowerEmail) {
+            return;
+          }
+          setMyRequests((prev) =>
+            prev.some((r) => r.id === updated.id)
+              ? prev.map((r) => (r.id === updated.id ? updated : r))
+              : [updated, ...prev],
+          );
+          if (updated.status !== "Pending" && showToast) {
+            showToast(
+              `Notifikasi: Permintaan ${updated.item_name} ${updated.status.toLowerCase()} oleh Admin!`,
+            );
+          }
+        },
+      )
+      .on(
+        "postgres_changes",
+        { event: "UPDATE", schema: "public", table: "bookings" },
+        (payload) => {
+          const updated = payload.new;
+          if (!updated || (updated.customer_email || "").toLowerCase() !== lowerEmail) {
+            return;
+          }
+          if (onRefreshCatalog) onRefreshCatalog();
+          if (updated.status !== "Pending" && showToast) {
+            showToast(
+              `Update Test Drive: ${updated.car_name} (${updated.status})!`,
+            );
+          }
+        },
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentUser?.email]);
 
   useEffect(() => {
     if (cars.length > 0 && !bookingForm.car_name) {
       setBookingForm((prev) => ({ ...prev, car_name: cars[0].name }));
     }
-  }, [cars]);
+  }, [cars, bookingForm.car_name]);
 
   const switchTab = (tab) => {
     setActiveTab(tab);
@@ -135,7 +200,7 @@ export default function UserPage({
       tab === "pengajuan" ||
       tab === "notifikasi"
     ) {
-      fetchUserResources();
+      fetchUserResources({ showSkeleton: true });
       if (onRefreshCatalog) onRefreshCatalog();
     }
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -241,15 +306,70 @@ export default function UserPage({
     );
   };
 
-  const unreadRepliesCount = myRequests.filter(
-    (r) => r.status !== "Pending" && !r.customer_read,
-  ).length;
+  const handleMarkBookingRead = (bookingId) => {
+    if (readBookingIds.includes(bookingId)) return;
+    const next = [...readBookingIds, bookingId];
+    setReadBookingIds(next);
+    try {
+      localStorage.setItem(
+        `wuling_read_bookings_${currentUser?.email || "guest"}`,
+        JSON.stringify(next),
+      );
+    } catch {
+      // ignore storage quota errors
+    }
+  };
 
   const userBookings = bookings.filter(
     (b) =>
       b.customer_email === currentUser?.email ||
       b.customer_name === currentUser?.name,
   );
+
+  const repliedRequests = myRequests.filter((r) => r.status !== "Pending");
+  const decidedBookings = userBookings.filter((b) => b.status !== "Pending");
+
+  const unreadRequestReplies = repliedRequests.filter((r) => !r.customer_read);
+  const unreadBookingUpdates = decidedBookings.filter(
+    (b) => !readBookingIds.includes(b.id),
+  );
+  const unreadRepliesCount =
+    unreadRequestReplies.length + unreadBookingUpdates.length;
+
+  const handleMarkAllUserRead = async () => {
+    if (isSupabaseConfigured && unreadRequestReplies.length > 0) {
+      await supabase
+        .from("item_requests")
+        .update({ customer_read: true })
+        .eq("customer_email", currentUser?.email || "")
+        .neq("status", "Pending")
+        .eq("customer_read", false);
+    }
+    setMyRequests((prev) =>
+      prev.map((r) =>
+        r.status !== "Pending" ? { ...r, customer_read: true } : r,
+      ),
+    );
+    const mergedBookingIds = Array.from(
+      new Set([...readBookingIds, ...decidedBookings.map((b) => b.id)]),
+    );
+    setReadBookingIds(mergedBookingIds);
+    try {
+      localStorage.setItem(
+        `wuling_read_bookings_${currentUser?.email || "guest"}`,
+        JSON.stringify(mergedBookingIds),
+      );
+    } catch {
+      // ignore storage quota errors
+    }
+    showToast("Semua notifikasi ditandai sudah dibaca.");
+  };
+
+  const handleRefreshUser = async () => {
+    await fetchUserResources({ showSkeleton: true });
+    if (onRefreshCatalog) await onRefreshCatalog();
+    showToast("Katalog & notifikasi terbaru berhasil dimuat!");
+  };
 
   const filteredCars = cars.filter((car) => {
     const matchCat =
@@ -406,8 +526,20 @@ export default function UserPage({
             </button>
           </nav>
 
-          {/* Kanan Atas: Lonceng Notif + Icon Email Login + Logout */}
+          {/* Kanan Atas: Refresh + Lonceng Notif + Icon Email Login + Logout */}
           <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={handleRefreshUser}
+              disabled={isLoadingUserResources}
+              className="p-2.5 rounded-xl bg-stone-50 hover:bg-slate-100 border border-slate-200 text-slate-700 transition"
+              title="Muat ulang data & notifikasi"
+            >
+              <RefreshCw
+                className={`w-4 h-4 ${isLoadingUserResources ? "animate-spin" : ""}`}
+              />
+            </button>
+
             <button
               onClick={() => switchTab("notifikasi")}
               className={`relative p-2.5 rounded-xl border transition ${
@@ -440,15 +572,6 @@ export default function UserPage({
             </div>
 
             <button
-              onClick={() => setIsTokenModalOpen(true)}
-              className="px-3 py-2 rounded-xl bg-red-50 hover:bg-red-100 border border-red-200 text-red-700 text-xs font-semibold flex items-center gap-1.5 transition"
-              title="Masukkan Promo Sale Code"
-            >
-              <Tag className="w-3.5 h-3.5" />
-              <span className="hidden md:inline">Promo Sale Code</span>
-            </button>
-
-            <button
               onClick={handleLogout}
               className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-red-600 text-white text-xs font-semibold flex items-center gap-1.5 transition"
             >
@@ -465,12 +588,43 @@ export default function UserPage({
         className="flex-1 max-w-6xl w-full mx-auto px-5 sm:px-6 py-8 space-y-10 animate-enter"
       >
         {isLoadingUserResources && activeTab !== "beranda" ? (
-          <DashboardCardsSkeleton count={3} />
+          activeTab === "notifikasi" ? (
+            <NotificationListSkeleton count={3} />
+          ) : activeTab === "mobil" || activeTab === "sparepart" ? (
+            <CatalogGridSkeleton count={6} />
+          ) : (
+            <DashboardCardsSkeleton count={2} />
+          )
         ) : (
           <>
         {/* TAB 1: BERANDA */}
         {activeTab === "beranda" && (
           <>
+            {unreadRepliesCount > 0 && (
+              <div className="bg-red-50 border border-red-200 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-enter">
+                <div className="flex items-start sm:items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-red-600 text-white flex items-center justify-center shrink-0">
+                    <Bell className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-bold text-slate-900">
+                      Ada {unreadRepliesCount} Notifikasi Terbaru dari Admin!
+                    </h3>
+                    <p className="text-xs text-slate-600">
+                      Periksa status persetujuan pengajuan barang atau jadwal Test Drive Anda.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => switchTab("notifikasi")}
+                  className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition shrink-0 self-start sm:self-center"
+                >
+                  <span>Buka Notifikasi</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
             <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-900 via-slate-800 to-red-950 text-white p-7 sm:p-10 shadow-md">
               <div className="relative z-10 grid lg:grid-cols-12 gap-8 items-center">
                 <div className="lg:col-span-7 space-y-5">
@@ -625,6 +779,9 @@ export default function UserPage({
                 </button>
               </div>
 
+              {isLoadingUserResources ? (
+                <CatalogGridSkeleton count={3} />
+              ) : (
               <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {cars.map((car) => (
                   <div
@@ -701,6 +858,7 @@ export default function UserPage({
                   </div>
                 ))}
               </div>
+              )}
             </section>
           </>
         )}
@@ -1211,17 +1369,30 @@ export default function UserPage({
           </section>
         )}
 
-        {/* TAB 5: NOTIFIKASI SAYA (HANYA BACA & TANDAI SUDAH DIBACA) */}
+        {/* TAB 5: NOTIFIKASI SAYA (PERMINTAAN BARANG & TEST DRIVE) */}
         {activeTab === "notifikasi" && (
           <section className="max-w-4xl mx-auto space-y-6">
-            <div>
-              <h2 className="text-xl font-bold text-slate-900">
-                Notifikasi Saya
-              </h2>
-              <p className="text-xs text-slate-500">
-                Informasi status persetujuan dan balasan Admin atas permintaan
-                barang Anda.
-              </p>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h2 className="text-xl font-bold text-slate-900">
+                  Notifikasi Saya
+                </h2>
+                <p className="text-xs text-slate-500">
+                  Informasi status persetujuan Admin atas permintaan pembelian
+                  barang dan jadwal Test Drive Anda.
+                </p>
+              </div>
+
+              {unreadRepliesCount > 0 && (
+                <button
+                  type="button"
+                  onClick={handleMarkAllUserRead}
+                  className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-red-600 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition self-start"
+                >
+                  <CheckCheck className="w-3.5 h-3.5" />
+                  <span>Tandai Semua Dibaca ({unreadRepliesCount})</span>
+                </button>
+              )}
             </div>
 
             <div className="bg-white p-5 rounded-2xl border border-slate-200 border-l-4 border-l-red-600 flex items-center justify-between">
@@ -1238,7 +1409,7 @@ export default function UserPage({
               </div>
             </div>
 
-            {myRequests.filter((r) => r.status !== "Pending").length === 0 ? (
+            {repliedRequests.length === 0 && decidedBookings.length === 0 ? (
               <div className="bg-white p-10 rounded-2xl border border-dashed border-slate-200 text-center space-y-2">
                 <Bell className="w-8 h-8 text-slate-400 mx-auto" />
                 <p className="text-xs font-semibold text-slate-700">
@@ -1247,57 +1418,53 @@ export default function UserPage({
               </div>
             ) : (
               <div className="space-y-4">
-                {myRequests
-                  .filter((r) => r.status !== "Pending")
-                  .map((req) => (
+                {decidedBookings.map((b) => {
+                  const isRead = readBookingIds.includes(b.id);
+                  const isApproved = b.status === "Confirmed";
+                  return (
                     <div
-                      key={req.id}
+                      key={`booking-${b.id}`}
                       className={`bg-white p-6 rounded-2xl border space-y-2 ${
-                        !req.customer_read
-                          ? "border-red-300 shadow-xs"
-                          : "border-slate-200"
+                        !isRead ? "border-red-300 shadow-xs" : "border-slate-200"
                       }`}
                     >
-                      <h3 className="font-bold text-sm text-slate-900">
-                        Permintaan Barang {req.status}
-                      </h3>
+                      <div className="flex items-center justify-between gap-2">
+                        <h3 className="font-bold text-sm text-slate-900 flex items-center gap-2">
+                          <Calendar className="w-4 h-4 text-red-600" />
+                          <span>
+                            Jadwal Test Drive{" "}
+                            {isApproved ? "Dikonfirmasi" : "Ditolak"}
+                          </span>
+                        </h3>
+                        <span
+                          className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                            isApproved
+                              ? "bg-emerald-50 text-emerald-700"
+                              : "bg-red-50 text-red-700"
+                          }`}
+                        >
+                          {b.status}
+                        </span>
+                      </div>
                       <p className="text-xs text-slate-700">
-                        Permintaan <strong>{req.item_name}</strong> sebanyak{" "}
-                        <strong>{req.quantity} unit/pcs</strong> telah{" "}
-                        <strong>{req.status.toLowerCase()}</strong> oleh Admin.
-                        Catatan Admin: {req.admin_reply || "-"}
+                        Pengajuan Test Drive unit <strong>{b.car_name}</strong>{" "}
+                        pada tanggal <strong>{b.booking_date}</strong> (
+                        {b.booking_time}) telah{" "}
+                        <strong>
+                          {isApproved ? "dikonfirmasi" : "ditolak"}
+                        </strong>{" "}
+                        oleh Admin.
                       </p>
-                      <div className="text-xs text-slate-500 space-y-0.5 pt-1">
-                        <div>Barang: {req.item_name}</div>
-                        <div>Jumlah: {req.quantity}</div>
-                        <div>
-                          Status Permintaan:{" "}
-                          <strong
-                            className={
-                              req.status === "Disetujui"
-                                ? "text-emerald-700"
-                                : "text-red-600"
-                            }
-                          >
-                            {req.status}
-                          </strong>
-                        </div>
-                      </div>
-                      <div className="text-[11px] text-slate-400 pt-1">
-                        {new Date(req.created_at || Date.now()).toLocaleString(
-                          "id-ID",
-                        )}
-                      </div>
-
                       <div className="pt-2">
-                        {req.customer_read ? (
+                        {isRead ? (
                           <span className="px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-bold inline-flex items-center gap-1">
                             <CheckCheck className="w-3.5 h-3.5" />
                             <span>Sudah Dibaca</span>
                           </span>
                         ) : (
                           <button
-                            onClick={() => handleMarkCustomerRead(req.id)}
+                            type="button"
+                            onClick={() => handleMarkBookingRead(b.id)}
                             className="px-3.5 py-1.5 rounded-xl bg-slate-900 hover:bg-red-600 text-white text-xs font-semibold transition"
                           >
                             Tandai Sudah Dibaca
@@ -1305,7 +1472,66 @@ export default function UserPage({
                         )}
                       </div>
                     </div>
-                  ))}
+                  );
+                })}
+
+                {repliedRequests.map((req) => (
+                  <div
+                    key={`req-${req.id}`}
+                    className={`bg-white p-6 rounded-2xl border space-y-2 ${
+                      !req.customer_read
+                        ? "border-red-300 shadow-xs"
+                        : "border-slate-200"
+                    }`}
+                  >
+                    <h3 className="font-bold text-sm text-slate-900">
+                      Permintaan Barang {req.status}
+                    </h3>
+                    <p className="text-xs text-slate-700">
+                      Permintaan <strong>{req.item_name}</strong> sebanyak{" "}
+                      <strong>{req.quantity} unit/pcs</strong> telah{" "}
+                      <strong>{req.status.toLowerCase()}</strong> oleh Admin.
+                      Catatan Admin: {req.admin_reply || "-"}
+                    </p>
+                    <div className="text-xs text-slate-500 space-y-0.5 pt-1">
+                      <div>Barang: {req.item_name}</div>
+                      <div>Jumlah: {req.quantity}</div>
+                      <div>
+                        Status Permintaan:{" "}
+                        <strong
+                          className={
+                            req.status === "Disetujui"
+                              ? "text-emerald-700"
+                              : "text-red-600"
+                          }
+                        >
+                          {req.status}
+                        </strong>
+                      </div>
+                    </div>
+                    <div className="text-[11px] text-slate-400 pt-1">
+                      {req.created_at
+                        ? new Date(req.created_at).toLocaleString("id-ID")
+                        : "-"}
+                    </div>
+
+                    <div className="pt-2">
+                      {req.customer_read ? (
+                        <span className="px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-bold inline-flex items-center gap-1">
+                          <CheckCheck className="w-3.5 h-3.5" />
+                          <span>Sudah Dibaca</span>
+                        </span>
+                      ) : (
+                        <button
+                          onClick={() => handleMarkCustomerRead(req.id)}
+                          className="px-3.5 py-1.5 rounded-xl bg-slate-900 hover:bg-red-600 text-white text-xs font-semibold transition"
+                        >
+                          Tandai Sudah Dibaca
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
               </div>
             )}
           </section>
@@ -1831,90 +2057,6 @@ export default function UserPage({
                 <span>Ajukan Permintaan Barang Ini</span>
               </button>
             </div>
-          </div>
-        </div>
-      )}
-
-      {/* MODAL PROMO SALE CODE (MASKING SWITCH AKUN KARYAWAN) */}
-      {isTokenModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 animate-fade">
-          <div className="bg-white rounded-2xl max-w-md w-full overflow-hidden border border-slate-200 shadow-xl animate-modal">
-            <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-lg bg-red-50 text-red-600 flex items-center justify-center">
-                  <Tag className="w-4 h-4" />
-                </div>
-                <div>
-                  <h4 className="font-bold text-sm text-slate-900">
-                    Promo Sale Code
-                  </h4>
-                  <span className="text-[11px] text-slate-500 block">
-                    Akun: {currentUser?.email}
-                  </span>
-                </div>
-              </div>
-              <button
-                onClick={() => setIsTokenModalOpen(false)}
-                className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <form
-              onSubmit={async (e) => {
-                e.preventDefault();
-                if (!tokenInput.trim() || !onRedeemToken) return;
-                setIsRedeemingToken(true);
-                const ok = await onRedeemToken(tokenInput.trim());
-                setIsRedeemingToken(false);
-                if (ok) {
-                  setTokenInput("");
-                  setIsTokenModalOpen(false);
-                }
-              }}
-              className="p-6 space-y-4 text-xs"
-            >
-              <p className="text-slate-600 leading-relaxed">
-                Punya kode promo spesial atau kode penawaran khusus dari
-                showroom Wuling? Masukkan{" "}
-                <strong>Promo Sale Code</strong> Anda di bawah ini untuk
-                mengklaim akses penawaran.
-              </p>
-
-              <div>
-                <label className="block font-semibold text-slate-700 mb-1.5">
-                  Kode Promo Sale
-                </label>
-                <input
-                  type="text"
-                  required
-                  placeholder="Contoh: WLG-PROMO-2026"
-                  value={tokenInput}
-                  onChange={(e) => setTokenInput(e.target.value.toUpperCase())}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-stone-50 border border-slate-300 font-mono font-bold text-slate-900 focus:outline-none focus:border-red-600 focus:bg-white"
-                />
-              </div>
-
-              <div className="flex items-center gap-2 pt-1">
-                <button
-                  type="submit"
-                  disabled={isRedeemingToken}
-                  className="flex-1 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white font-semibold transition"
-                >
-                  {isRedeemingToken
-                    ? "Memeriksa Kode..."
-                    : "Klaim Promo Sale Code"}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setIsTokenModalOpen(false)}
-                  className="px-4 py-2.5 rounded-xl border border-slate-300 hover:bg-stone-50 text-slate-700 font-semibold"
-                >
-                  Batal
-                </button>
-              </div>
-            </form>
           </div>
         </div>
       )}

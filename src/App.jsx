@@ -4,7 +4,6 @@ import {
   AlertCircle,
   Eye,
   EyeOff,
-  ArrowLeftRight,
   ShieldCheck,
   X,
 } from "lucide-react";
@@ -14,15 +13,11 @@ import {
   INITIAL_CARS,
   INITIAL_BOOKINGS,
 } from "./lib/supabaseClient";
-import {
-  detectRoleFromEmail,
-  detectDivisionFromEmail,
-} from "./lib/roleUtils";
+import { detectRoleFromEmail } from "./lib/roleUtils";
 import WelcomePage from "./components/WelcomePage";
 import DashboardPage from "./components/DashboardPage";
 import AdminPage from "./components/AdminPage";
 import UserPage from "./components/UserPage";
-import EmployeePage from "./components/EmployeePage";
 import WulingLogo from "./components/WulingLogo";
 import { AppBootSkeleton } from "./components/Skeletons";
 
@@ -31,7 +26,6 @@ export default function App() {
   const [cars, setCars] = useState(INITIAL_CARS);
   const [bookings, setBookings] = useState(INITIAL_BOOKINGS);
   const [currentUser, setCurrentUser] = useState(null);
-  const [adminPreviewDivision, setAdminPreviewDivision] = useState(null);
   const [isPrivacyModalOpen, setIsPrivacyModalOpen] = useState(false);
   const [isAppLoading, setIsAppLoading] = useState(isSupabaseConfigured);
   const [isAuthSubmitting, setIsAuthSubmitting] = useState(false);
@@ -106,11 +100,8 @@ export default function App() {
       .maybeSingle();
 
     const email = sessionUser.email || "";
-    const role = profile?.role || detectRoleFromEmail(email);
-    const division = profile?.division || detectDivisionFromEmail(email);
-    const workEmail =
-      profile?.work_email ||
-      (role !== "user" && detectDivisionFromEmail(email) ? email : "");
+    const emailRole = detectRoleFromEmail(email);
+    const role = profile?.role === "admin" || emailRole === "admin" ? "admin" : "user";
     const name =
       profile?.full_name ||
       sessionUser.user_metadata?.full_name ||
@@ -121,14 +112,11 @@ export default function App() {
       id: sessionUser.id,
       name,
       email,
-      workEmail,
-      division,
       role,
     };
 
     setCurrentUser(userObj);
-    const targetPage =
-      role === "admin" ? "admin" : role === "karyawan" ? "karyawan" : "user";
+    const targetPage = role === "admin" ? "admin" : "user";
     setActivePage(targetPage);
     return userObj;
   };
@@ -167,7 +155,6 @@ export default function App() {
         await fetchSharedData();
       } else if (event === "SIGNED_OUT") {
         setCurrentUser(null);
-        setAdminPreviewDivision(null);
         setBookings([]);
         setActivePage("welcome");
       }
@@ -178,12 +165,7 @@ export default function App() {
 
   const navigateTo = (page) => {
     if (page === "dashboard" && currentUser) {
-      const rolePage =
-        currentUser.role === "admin"
-          ? "admin"
-          : currentUser.role === "karyawan"
-            ? "karyawan"
-            : "user";
+      const rolePage = currentUser.role === "admin" ? "admin" : "user";
       setActivePage(rolePage);
     } else {
       setActivePage(page);
@@ -201,7 +183,6 @@ export default function App() {
 
     const registeredEmail = authForm.email.trim();
     const assignedRole = detectRoleFromEmail(registeredEmail);
-    const assignedDivision = detectDivisionFromEmail(registeredEmail);
     setIsAuthSubmitting(true);
 
     try {
@@ -231,8 +212,6 @@ export default function App() {
               full_name: authForm.fullName.trim(),
               email: registeredEmail,
               role: assignedRole,
-              division: assignedDivision,
-              work_email: assignedRole !== "user" ? registeredEmail : null,
             });
           if (profileError) {
             console.error("Error simpan profile:", profileError);
@@ -262,8 +241,6 @@ export default function App() {
     }
 
     let resolvedRole = detectRoleFromEmail(authForm.email);
-    let resolvedDivision = detectDivisionFromEmail(authForm.email);
-    let resolvedWorkEmail = resolvedRole !== "user" ? authForm.email : "";
     let resolvedName = authForm.email.split("@")[0];
     let resolvedId = null;
     setIsAuthSubmitting(true);
@@ -290,9 +267,10 @@ export default function App() {
             .maybeSingle();
 
           if (profile) {
-            resolvedRole = profile.role || resolvedRole;
-            resolvedDivision = profile.division || resolvedDivision;
-            resolvedWorkEmail = profile.work_email || resolvedWorkEmail;
+            resolvedRole =
+              profile.role === "admin" || resolvedRole === "admin"
+                ? "admin"
+                : "user";
             resolvedName = profile.full_name || resolvedName;
           }
           await fetchSharedData();
@@ -303,20 +281,13 @@ export default function App() {
         id: resolvedId,
         name: resolvedName,
         email: authForm.email,
-        workEmail: resolvedWorkEmail,
-        division: resolvedDivision,
         role: resolvedRole,
       };
       setCurrentUser(userObj);
       setAuthForm({ fullName: "", email: "", password: "" });
       showToast(`Login berhasil! Selamat datang, ${resolvedName}.`);
 
-      const targetPage =
-        resolvedRole === "admin"
-          ? "admin"
-          : resolvedRole === "karyawan"
-            ? "karyawan"
-            : "user";
+      const targetPage = resolvedRole === "admin" ? "admin" : "user";
       setActivePage(targetPage);
     } finally {
       skipAuthEventsRef.current = false;
@@ -345,55 +316,12 @@ export default function App() {
     }
   };
 
-  const handleRedeemToken = async (tokenCode) => {
-    if (!isSupabaseConfigured) {
-      showToast("Promo Sale Code belum tersedia saat ini.", "error");
-      return false;
-    }
-
-    const { data, error } = await supabase.rpc("redeem_role_token", {
-      p_token: tokenCode,
-    });
-
-    if (error) {
-      showToast(
-        "Promo Sale Code tidak ditemukan atau tidak berlaku untuk akun ini.",
-        "error",
-      );
-      return false;
-    }
-
-    if (data) {
-      setCurrentUser((prev) => ({
-        ...prev,
-        role: data.role,
-        division: data.division,
-        workEmail: data.work_email,
-        name: prev?.name || data.employee_name,
-      }));
-      await fetchSharedData();
-      showToast(
-        `Akun berhasil di-switch ke ${data.division} (${data.work_email})!`,
-      );
-      setActivePage(data.role === "admin" ? "admin" : "karyawan");
-      return true;
-    }
-    return false;
-  };
-
-  const handleSwitchPreviewRole = (targetRole, previewDivision = "") => {
-    setAdminPreviewDivision(previewDivision || targetRole);
-    setActivePage(targetRole);
-    showToast(`Mode Preview: melihat tampilan ${targetRole}.`);
-  };
-
   const handleLogout = async () => {
     if (isSupabaseConfigured) {
       await supabase.auth.signOut();
       setBookings([]);
     }
     setCurrentUser(null);
-    setAdminPreviewDivision(null);
     showToast("Kamu telah keluar dari akun.");
     setActivePage("welcome");
   };
@@ -783,25 +711,6 @@ export default function App() {
         </div>
       )}
 
-      {currentUser?.role === "admin" && activePage !== "admin" && activePage !== "welcome" && activePage !== "dashboard" && (
-        <div className="bg-slate-900 text-white px-4 py-2 text-xs flex items-center justify-center gap-3 sticky top-0 z-40">
-          <span>
-            Mode Preview Admin ({adminPreviewDivision || activePage})
-          </span>
-          <button
-            type="button"
-            onClick={() => {
-              setAdminPreviewDivision(null);
-              setActivePage("admin");
-            }}
-            className="px-3 py-1 rounded-lg bg-red-600 hover:bg-red-700 text-white font-semibold inline-flex items-center gap-1.5 transition"
-          >
-            <ArrowLeftRight className="w-3.5 h-3.5" />
-            <span>Kembali ke Panel Admin</span>
-          </button>
-        </div>
-      )}
-
       <div key={activePage} className="animate-enter">
         {activePage === "welcome" && (
           <WelcomePage
@@ -823,15 +732,7 @@ export default function App() {
             currentUser={currentUser}
             handleLogout={handleLogout}
             onCreateBooking={handleCreateBooking}
-            onRedeemToken={handleRedeemToken}
             onRefreshCatalog={fetchSharedData}
-            showToast={showToast}
-          />
-        )}
-        {activePage === "karyawan" && (
-          <EmployeePage
-            currentUser={currentUser}
-            handleLogout={handleLogout}
             showToast={showToast}
           />
         )}
@@ -848,7 +749,7 @@ export default function App() {
             newCarForm={newCarForm}
             setNewCarForm={setNewCarForm}
             onUpdateCarStock={handleUpdateCarStock}
-            onSwitchPreviewRole={handleSwitchPreviewRole}
+            onRefreshSharedData={fetchSharedData}
             stockSyncTick={stockSyncTick}
             showToast={showToast}
           />
@@ -899,8 +800,8 @@ export default function App() {
                 </h4>
                 <p>
                   Data digunakan semata-mata untuk autentikasi akun, konfirmasi
-                  jadwal Test Drive, pemrosesan pengajuan unit mobil maupun
-                  sparepart, serta pengelolaan hak akses internal showroom.
+                  jadwal Test Drive, serta pemrosesan pengajuan unit mobil maupun
+                  sparepart resmi showroom.
                 </p>
               </div>
               <div>
