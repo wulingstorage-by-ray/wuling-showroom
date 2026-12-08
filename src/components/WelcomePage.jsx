@@ -290,7 +290,7 @@ export default function WelcomePage({
         <main className="flex-1 flex items-center overflow-y-auto lg:overflow-hidden">
           <div className="max-w-6xl mx-auto px-5 sm:px-8 py-6 lg:py-0 grid lg:grid-cols-12 gap-8 items-center w-full">
             {/* Kolom Kiri: Sambutan & Penjelasan */}
-            <div className="lg:col-span-6 space-y-4">
+            <div className="lg:col-span-6 space-y-4 animate-enter">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-red-50 border border-red-100 text-red-700 text-xs font-medium">
                 <CheckCircle2 className="w-3.5 h-3.5 text-red-600" />
                 <span>Dealer Resmi Wuling Motors Indonesia</span>
@@ -356,16 +356,17 @@ export default function WelcomePage({
             </div>
 
             {/* Kolom Kanan: Card Foto Otomatis Bergeser Tanpa Harga */}
-            <div className="lg:col-span-6">
-              <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm">
-                {/* Foto Mobil Auto-Slide */}
-                <div className="relative rounded-xl overflow-hidden aspect-[16/9] bg-stone-100 mb-3.5">
-                  <img
-                    key={featuredCar.id}
-                    src={featuredCar.image}
-                    alt={featuredCar.name}
-                    className="w-full h-full object-cover transition-opacity duration-700"
-                  />
+            {featuredCar ? (
+              <div className="lg:col-span-6 animate-enter animate-delay-100">
+                <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm">
+                  {/* Foto Mobil Auto-Slide */}
+                  <div className="relative rounded-xl overflow-hidden aspect-[16/9] bg-stone-100 mb-3.5">
+                    <img
+                      key={featuredCar.id}
+                      src={featuredCar.image}
+                      alt={featuredCar.name}
+                      className="w-full h-full object-cover animate-fade"
+                    />
                   <span className="absolute top-3 left-3 px-2.5 py-1 rounded-md bg-white/95 text-slate-800 text-xs font-semibold shadow-sm">
                     {featuredCar.badge}
                   </span>
@@ -430,7 +431,8 @@ export default function WelcomePage({
                   </div>
                 </div>
               </div>
-            </div>
+              </div>
+            ) : null}
           </div>
         </main>
       </div>

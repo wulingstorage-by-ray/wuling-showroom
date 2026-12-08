@@ -20,6 +20,7 @@ import {
 import { supabase, isSupabaseConfigured } from "../lib/supabaseClient";
 import { ALL_DEPARTMENTS } from "../lib/roleUtils";
 import WulingLogo from "./WulingLogo";
+import { EmployeePortalSkeleton } from "./Skeletons";
 
 export default function EmployeePage({ currentUser, handleLogout, showToast }) {
   const [activeTab, setActiveTab] = useState("dashboard"); // "dashboard" | "profil"
@@ -268,11 +269,7 @@ export default function EmployeePage({ currentUser, handleLogout, showToast }) {
   };
 
   if (loading) {
-    return (
-      <div className="min-h-screen bg-stone-50 flex items-center justify-center text-xs font-semibold text-slate-500">
-        Memuat portal karyawan...
-      </div>
-    );
+    return <EmployeePortalSkeleton />;
   }
 
   const defaultAvatar = `https://ui-avatars.com/api/?name=${encodeURIComponent(
@@ -573,7 +570,7 @@ export default function EmployeePage({ currentUser, handleLogout, showToast }) {
         </section>
 
         {activeTab === "dashboard" && (
-          <div className="space-y-6">
+          <div key="emp-dashboard" className="space-y-6 animate-enter">
             <div className="grid sm:grid-cols-3 gap-4">
               <div className="bg-white p-5 rounded-2xl border border-slate-200 space-y-2">
                 <div className="flex items-center justify-between">
@@ -717,7 +714,7 @@ export default function EmployeePage({ currentUser, handleLogout, showToast }) {
         )}
 
         {activeTab === "profil" && (
-          <div className="bg-white p-6 rounded-2xl border border-slate-200 space-y-6">
+          <div key="emp-profil" className="bg-white p-6 rounded-2xl border border-slate-200 space-y-6 animate-enter">
             <div className="flex items-center justify-between border-b border-slate-100 pb-4">
               <div>
                 <h2 className="font-bold text-base text-slate-900">

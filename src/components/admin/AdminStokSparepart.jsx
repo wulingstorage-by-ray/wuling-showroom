@@ -192,8 +192,13 @@ export default function AdminStokSparepart({
   };
 
   const handleDeleteSparepart = async (id) => {
+    if (!window.confirm("Hapus item sparepart ini dari gudang?")) return;
     if (isSupabaseConfigured) {
-      await supabase.from("spareparts").delete().eq("id", id);
+      const { error } = await supabase.from("spareparts").delete().eq("id", id);
+      if (error) {
+        showToast("Gagal menghapus sparepart: " + error.message, "error");
+        return;
+      }
     }
     setSpareparts(spareparts.filter((p) => p.id !== id));
     showToast("Item sparepart dihapus.");

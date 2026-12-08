@@ -32,6 +32,7 @@ import {
 } from "../lib/supabaseClient";
 import { INITIAL_SPAREPARTS } from "./admin/adminData";
 import WulingLogo from "./WulingLogo";
+import { DashboardCardsSkeleton } from "./Skeletons";
 
 export default function UserPage({
   cars,
@@ -47,8 +48,12 @@ export default function UserPage({
   const [isTokenModalOpen, setIsTokenModalOpen] = useState(false);
   const [tokenInput, setTokenInput] = useState("");
   const [isRedeemingToken, setIsRedeemingToken] = useState(false);
-  const [spareparts, setSpareparts] = useState(INITIAL_SPAREPARTS);
+  const [spareparts, setSpareparts] = useState(
+    isSupabaseConfigured ? [] : INITIAL_SPAREPARTS,
+  );
   const [myRequests, setMyRequests] = useState([]);
+  const [isLoadingUserResources, setIsLoadingUserResources] =
+    useState(isSupabaseConfigured);
 
   // Filter Katalog Mobil
   const [selectedCarCat, setSelectedCarCat] = useState("Semua");
@@ -107,6 +112,8 @@ export default function UserPage({
       }
     } catch (err) {
       console.error("Gagal memuat data customer:", err);
+    } finally {
+      setIsLoadingUserResources(false);
     }
   };
 
@@ -453,7 +460,14 @@ export default function UserPage({
       </header>
 
       {/* KONTEN UTAMA */}
-      <main className="flex-1 max-w-6xl w-full mx-auto px-5 sm:px-6 py-8 space-y-10">
+      <main
+        key={activeTab}
+        className="flex-1 max-w-6xl w-full mx-auto px-5 sm:px-6 py-8 space-y-10 animate-enter"
+      >
+        {isLoadingUserResources && activeTab !== "beranda" ? (
+          <DashboardCardsSkeleton count={3} />
+        ) : (
+          <>
         {/* TAB 1: BERANDA */}
         {activeTab === "beranda" && (
           <>
@@ -1476,12 +1490,14 @@ export default function UserPage({
             </div>
           </section>
         )}
+          </>
+        )}
       </main>
 
       {/* MODAL INTERAKTIF MOBIL */}
       {selectedCar && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-lg w-full overflow-hidden border border-slate-200 shadow-xl">
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 animate-fade">
+          <div className="bg-white rounded-2xl max-w-lg w-full overflow-hidden border border-slate-200 shadow-xl animate-modal">
             <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
               <div>
                 <span className="text-[11px] font-semibold text-red-600 block">
@@ -1751,8 +1767,8 @@ export default function UserPage({
 
       {/* MODAL DETAIL SPAREPART */}
       {selectedPart && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full overflow-hidden border border-slate-200 shadow-xl">
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 animate-fade">
+          <div className="bg-white rounded-2xl max-w-md w-full overflow-hidden border border-slate-200 shadow-xl animate-modal">
             <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
               <div>
                 <span className="font-mono text-[11px] font-bold text-red-600 block">
@@ -1821,8 +1837,8 @@ export default function UserPage({
 
       {/* MODAL PROMO SALE CODE (MASKING SWITCH AKUN KARYAWAN) */}
       {isTokenModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full overflow-hidden border border-slate-200 shadow-xl">
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 animate-fade">
+          <div className="bg-white rounded-2xl max-w-md w-full overflow-hidden border border-slate-200 shadow-xl animate-modal">
             <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <div className="w-8 h-8 rounded-lg bg-red-50 text-red-600 flex items-center justify-center">

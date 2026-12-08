@@ -126,8 +126,13 @@ export default function AdminKaryawan({ employees, setEmployees, showToast }) {
   };
 
   const handleDeleteEmployee = async (id) => {
+    if (!window.confirm("Hapus data karyawan ini?")) return;
     if (isSupabaseConfigured) {
-      await supabase.from("employees").delete().eq("id", id);
+      const { error } = await supabase.from("employees").delete().eq("id", id);
+      if (error) {
+        showToast("Gagal menghapus karyawan: " + error.message, "error");
+        return;
+      }
     }
     setEmployees(employees.filter((emp) => emp.id !== id));
     showToast("Data karyawan dihapus.");

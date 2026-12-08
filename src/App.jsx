@@ -1,5 +1,13 @@
-import React, { useState, useEffect } from "react";
-import { CheckCircle2, Eye, EyeOff, ArrowLeftRight, ShieldCheck, X } from "lucide-react";
+import React, { useState, useEffect, useRef } from "react";
+import {
+  CheckCircle2,
+  AlertCircle,
+  Eye,
+  EyeOff,
+  ArrowLeftRight,
+  ShieldCheck,
+  X,
+} from "lucide-react";
 import {
   supabase,
   isSupabaseConfigured,
@@ -11,12 +19,12 @@ import {
   detectDivisionFromEmail,
 } from "./lib/roleUtils";
 import WelcomePage from "./components/WelcomePage";
-
 import DashboardPage from "./components/DashboardPage";
 import AdminPage from "./components/AdminPage";
 import UserPage from "./components/UserPage";
 import EmployeePage from "./components/EmployeePage";
 import WulingLogo from "./components/WulingLogo";
+import { AppBootSkeleton } from "./components/Skeletons";
 
 export default function App() {
   const [activePage, setActivePage] = useState("welcome");
@@ -25,8 +33,18 @@ export default function App() {
   const [currentUser, setCurrentUser] = useState(null);
   const [adminPreviewDivision, setAdminPreviewDivision] = useState(null);
   const [isPrivacyModalOpen, setIsPrivacyModalOpen] = useState(false);
+  const [isAppLoading, setIsAppLoading] = useState(isSupabaseConfigured);
+  const [isAuthSubmitting, setIsAuthSubmitting] = useState(false);
   const [stockSyncTick, setStockSyncTick] = useState(0);
   const [toast, setToast] = useState(null);
+
+  const skipAuthEventsRef = useRef(false);
+  const currentUserRef = useRef(null);
+  const toastTimerRef = useRef(null);
+
+  useEffect(() => {
+    currentUserRef.current = currentUser;
+  }, [currentUser]);
 
   const [authForm, setAuthForm] = useState({
     fullName: "",
@@ -50,8 +68,9 @@ export default function App() {
   });
 
   const showToast = (message, type = "success") => {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     setToast({ message, type });
-    setTimeout(() => setToast(null), 3500);
+    toastTimerRef.current = setTimeout(() => setToast(null), 4000);
   };
 
   const fetchSharedData = async () => {
@@ -130,6 +149,8 @@ export default function App() {
         await fetchSharedData();
       } catch (err) {
         console.error("Supabase init error:", err);
+      } finally {
+        setIsAppLoading(false);
       }
     };
 
@@ -138,7 +159,10 @@ export default function App() {
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange(async (event, session) => {
+      if (skipAuthEventsRef.current) return;
+
       if (event === "SIGNED_IN" && session?.user) {
+        if (currentUserRef.current?.id === session.user.id) return;
         await hydrateSessionUser(session.user);
         await fetchSharedData();
       } else if (event === "SIGNED_OUT") {
@@ -175,79 +199,59 @@ export default function App() {
       return;
     }
 
-    const assignedRole = detectRoleFromEmail(authForm.email);
-    const assignedDivision = detectDivisionFromEmail(authForm.email);
-    let userId = null;
+    const registeredEmail = authForm.email.trim();
+    const assignedRole = detectRoleFromEmail(registeredEmail);
+    const assignedDivision = detectDivisionFromEmail(registeredEmail);
+    setIsAuthSubmitting(true);
 
-    if (isSupabaseConfigured) {
-      const { data, error } = await supabase.auth.signUp({
-        email: authForm.email,
-        password: authForm.password,
-        options: {
-          data: {
-            full_name: authForm.fullName,
-            role: assignedRole,
+    try {
+      if (isSupabaseConfigured) {
+        skipAuthEventsRef.current = true;
+        const { data, error } = await supabase.auth.signUp({
+          email: registeredEmail,
+          password: authForm.password,
+          options: {
+            data: {
+              full_name: authForm.fullName.trim(),
+              role: assignedRole,
+            },
           },
-        },
-      });
-
-      if (error) {
-        showToast("Gagal daftar: " + error.message, "error");
-        return;
-      }
-
-      if (data?.user && !data?.session) {
-        setAuthForm({ fullName: "", email: "", password: "" });
-        showToast(
-          "Pendaftaran berhasil! Cek email Anda untuk verifikasi sebelum login.",
-        );
-        setActivePage("login");
-        return;
-      }
-
-      if (data?.user && data?.session) {
-        userId = data.user.id;
-        const { error: profileError } = await supabase.from("profiles").upsert({
-          id: data.user.id,
-          full_name: authForm.fullName,
-          email: authForm.email,
-          role: assignedRole,
-          division: assignedDivision,
-          work_email: assignedRole !== "user" ? authForm.email : null,
         });
-        if (profileError) {
-          console.error("Error simpan profile:", profileError);
+
+        if (error) {
+          showToast("Gagal daftar: " + error.message, "error");
+          return;
         }
-        await fetchSharedData();
+
+        if (data?.user && data?.session) {
+          const { error: profileError } = await supabase
+            .from("profiles")
+            .upsert({
+              id: data.user.id,
+              full_name: authForm.fullName.trim(),
+              email: registeredEmail,
+              role: assignedRole,
+              division: assignedDivision,
+              work_email: assignedRole !== "user" ? registeredEmail : null,
+            });
+          if (profileError) {
+            console.error("Error simpan profile:", profileError);
+          }
+
+          await supabase.auth.signOut();
+        }
       }
+
+      setCurrentUser(null);
+      setAuthForm({ fullName: "", email: registeredEmail, password: "" });
+      setShowPassword(false);
+      showToast("Registrasi berhasil! Silakan login dengan akun Anda.");
+      setActivePage("login");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } finally {
+      skipAuthEventsRef.current = false;
+      setIsAuthSubmitting(false);
     }
-
-    const userObj = {
-      id: userId,
-      name: authForm.fullName,
-      email: authForm.email,
-      workEmail: assignedRole !== "user" ? authForm.email : "",
-      division: assignedDivision,
-      role: assignedRole,
-    };
-    setCurrentUser(userObj);
-    setAuthForm({ fullName: "", email: "", password: "" });
-
-    const roleLabel =
-      assignedRole === "admin"
-        ? "Admin Showroom"
-        : assignedRole === "karyawan"
-          ? "Karyawan"
-          : "Customer";
-    showToast(`Registrasi berhasil sebagai ${roleLabel}!`);
-
-    const targetPage =
-      assignedRole === "admin"
-        ? "admin"
-        : assignedRole === "karyawan"
-          ? "karyawan"
-          : "user";
-    setActivePage(targetPage);
   };
 
   const handleLogin = async (e) => {
@@ -262,55 +266,62 @@ export default function App() {
     let resolvedWorkEmail = resolvedRole !== "user" ? authForm.email : "";
     let resolvedName = authForm.email.split("@")[0];
     let resolvedId = null;
+    setIsAuthSubmitting(true);
 
-    if (isSupabaseConfigured) {
-      const { data, error } = await supabase.auth.signInWithPassword({
-        email: authForm.email,
-        password: authForm.password,
-      });
+    try {
+      if (isSupabaseConfigured) {
+        skipAuthEventsRef.current = true;
+        const { data, error } = await supabase.auth.signInWithPassword({
+          email: authForm.email,
+          password: authForm.password,
+        });
 
-      if (error) {
-        showToast("Login gagal: " + error.message, "error");
-        return;
-      }
-
-      if (data?.user) {
-        resolvedId = data.user.id;
-        const { data: profile } = await supabase
-          .from("profiles")
-          .select("*")
-          .eq("id", data.user.id)
-          .maybeSingle();
-
-        if (profile) {
-          resolvedRole = profile.role || resolvedRole;
-          resolvedDivision = profile.division || resolvedDivision;
-          resolvedWorkEmail = profile.work_email || resolvedWorkEmail;
-          resolvedName = profile.full_name || resolvedName;
+        if (error) {
+          showToast("Login gagal: " + error.message, "error");
+          return;
         }
-        await fetchSharedData();
+
+        if (data?.user) {
+          resolvedId = data.user.id;
+          const { data: profile } = await supabase
+            .from("profiles")
+            .select("*")
+            .eq("id", data.user.id)
+            .maybeSingle();
+
+          if (profile) {
+            resolvedRole = profile.role || resolvedRole;
+            resolvedDivision = profile.division || resolvedDivision;
+            resolvedWorkEmail = profile.work_email || resolvedWorkEmail;
+            resolvedName = profile.full_name || resolvedName;
+          }
+          await fetchSharedData();
+        }
       }
+
+      const userObj = {
+        id: resolvedId,
+        name: resolvedName,
+        email: authForm.email,
+        workEmail: resolvedWorkEmail,
+        division: resolvedDivision,
+        role: resolvedRole,
+      };
+      setCurrentUser(userObj);
+      setAuthForm({ fullName: "", email: "", password: "" });
+      showToast(`Login berhasil! Selamat datang, ${resolvedName}.`);
+
+      const targetPage =
+        resolvedRole === "admin"
+          ? "admin"
+          : resolvedRole === "karyawan"
+            ? "karyawan"
+            : "user";
+      setActivePage(targetPage);
+    } finally {
+      skipAuthEventsRef.current = false;
+      setIsAuthSubmitting(false);
     }
-
-    const userObj = {
-      id: resolvedId,
-      name: resolvedName,
-      email: authForm.email,
-      workEmail: resolvedWorkEmail,
-      division: resolvedDivision,
-      role: resolvedRole,
-    };
-    setCurrentUser(userObj);
-    setAuthForm({ fullName: "", email: "", password: "" });
-    showToast(`Login berhasil! Selamat datang, ${resolvedName}.`);
-
-    const targetPage =
-      resolvedRole === "admin"
-        ? "admin"
-        : resolvedRole === "karyawan"
-          ? "karyawan"
-          : "user";
-    setActivePage(targetPage);
   };
 
   const handleGoogleLogin = async () => {
@@ -544,6 +555,7 @@ export default function App() {
   };
 
   const handleDeleteCar = async (id) => {
+    if (!window.confirm("Hapus unit mobil ini dari daftar showroom?")) return;
     if (isSupabaseConfigured) {
       const { error } = await supabase.from("cars").delete().eq("id", id);
       if (error) {
@@ -679,9 +691,14 @@ export default function App() {
 
           <button
             type="submit"
-            className="w-full py-3 rounded-xl bg-red-600 hover:bg-red-700 text-white font-semibold text-sm transition"
+            disabled={isAuthSubmitting}
+            className="w-full py-3 rounded-xl bg-red-600 hover:bg-red-700 disabled:opacity-60 text-white font-semibold text-sm transition"
           >
-            {mode === "login" ? "Login" : "Daftar Sekarang"}
+            {isAuthSubmitting
+              ? "Memproses..."
+              : mode === "login"
+                ? "Login"
+                : "Daftar Sekarang"}
           </button>
         </form>
 
@@ -746,15 +763,23 @@ export default function App() {
     </div>
   );
 
+  if (isAppLoading) {
+    return <AppBootSkeleton />;
+  }
+
   return (
     <div className="font-sans antialiased selection:bg-red-600 selection:text-white">
       {toast && (
         <div
-          className={`fixed bottom-5 right-5 z-50 px-4 py-3 rounded-xl shadow-lg text-xs font-semibold flex items-center gap-2 text-white ${
+          className={`fixed bottom-5 right-5 z-50 px-4 py-3 rounded-xl shadow-lg text-xs font-semibold flex items-center gap-2 text-white animate-enter ${
             toast.type === "error" ? "bg-red-600" : "bg-slate-900"
           }`}
         >
-          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+          {toast.type === "error" ? (
+            <AlertCircle className="w-4 h-4 text-red-100 shrink-0" />
+          ) : (
+            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+          )}
           <span>{toast.message}</span>
         </div>
       )}
@@ -778,60 +803,62 @@ export default function App() {
         </div>
       )}
 
-      {activePage === "welcome" && (
-        <WelcomePage
-          cars={cars}
-          currentUser={currentUser}
-          navigateTo={navigateTo}
-          handleLogout={handleLogout}
-        />
-      )}
-      {activePage === "dashboard" && (
-        <DashboardPage cars={cars} navigateTo={navigateTo} />
-      )}
-      {activePage === "login" && renderAuthPage("login")}
-      {activePage === "register" && renderAuthPage("register")}
-      {activePage === "user" && (
-        <UserPage
-          cars={cars}
-          bookings={bookings}
-          currentUser={currentUser}
-          handleLogout={handleLogout}
-          onCreateBooking={handleCreateBooking}
-          onRedeemToken={handleRedeemToken}
-          onRefreshCatalog={fetchSharedData}
-          showToast={showToast}
-        />
-      )}
-      {activePage === "karyawan" && (
-        <EmployeePage
-          currentUser={currentUser}
-          handleLogout={handleLogout}
-          showToast={showToast}
-        />
-      )}
-      {activePage === "admin" && (
-        <AdminPage
-          cars={cars}
-          setCars={setCars}
-          bookings={bookings}
-          currentUser={currentUser}
-          handleLogout={handleLogout}
-          handleAddCar={handleAddCar}
-          handleDeleteCar={handleDeleteCar}
-          handleUpdateBookingStatus={handleUpdateBookingStatus}
-          newCarForm={newCarForm}
-          setNewCarForm={setNewCarForm}
-          onUpdateCarStock={handleUpdateCarStock}
-          onSwitchPreviewRole={handleSwitchPreviewRole}
-          stockSyncTick={stockSyncTick}
-          showToast={showToast}
-        />
-      )}
+      <div key={activePage} className="animate-enter">
+        {activePage === "welcome" && (
+          <WelcomePage
+            cars={cars}
+            currentUser={currentUser}
+            navigateTo={navigateTo}
+            handleLogout={handleLogout}
+          />
+        )}
+        {activePage === "dashboard" && (
+          <DashboardPage cars={cars} navigateTo={navigateTo} />
+        )}
+        {activePage === "login" && renderAuthPage("login")}
+        {activePage === "register" && renderAuthPage("register")}
+        {activePage === "user" && (
+          <UserPage
+            cars={cars}
+            bookings={bookings}
+            currentUser={currentUser}
+            handleLogout={handleLogout}
+            onCreateBooking={handleCreateBooking}
+            onRedeemToken={handleRedeemToken}
+            onRefreshCatalog={fetchSharedData}
+            showToast={showToast}
+          />
+        )}
+        {activePage === "karyawan" && (
+          <EmployeePage
+            currentUser={currentUser}
+            handleLogout={handleLogout}
+            showToast={showToast}
+          />
+        )}
+        {activePage === "admin" && (
+          <AdminPage
+            cars={cars}
+            setCars={setCars}
+            bookings={bookings}
+            currentUser={currentUser}
+            handleLogout={handleLogout}
+            handleAddCar={handleAddCar}
+            handleDeleteCar={handleDeleteCar}
+            handleUpdateBookingStatus={handleUpdateBookingStatus}
+            newCarForm={newCarForm}
+            setNewCarForm={setNewCarForm}
+            onUpdateCarStock={handleUpdateCarStock}
+            onSwitchPreviewRole={handleSwitchPreviewRole}
+            stockSyncTick={stockSyncTick}
+            showToast={showToast}
+          />
+        )}
+      </div>
 
       {isPrivacyModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-lg w-full max-h-[85vh] overflow-y-auto border border-slate-200 shadow-xl">
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 animate-fade">
+          <div className="bg-white rounded-2xl max-w-lg w-full max-h-[85vh] overflow-y-auto border border-slate-200 shadow-xl animate-modal">
             <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between sticky top-0 bg-white">
               <div className="flex items-center gap-2">
                 <div className="w-8 h-8 rounded-lg bg-red-50 text-red-600 flex items-center justify-center">

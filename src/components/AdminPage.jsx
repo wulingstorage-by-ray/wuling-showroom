@@ -16,6 +16,7 @@ import AdminKaryawan from "./admin/AdminKaryawan";
 import AdminNotifikasi from "./admin/AdminNotifikasi";
 import AdminLaporan from "./admin/AdminLaporan";
 import AdminAuthToken from "./admin/AdminAuthToken";
+import { DashboardCardsSkeleton } from "./Skeletons";
 
 export default function AdminPage({
   cars,
@@ -35,41 +36,39 @@ export default function AdminPage({
 }) {
   const [adminTab, setAdminTab] = useState("dashboard");
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
-  const [spareparts, setSpareparts] = useState(INITIAL_SPAREPARTS);
-  const [employees, setEmployees] = useState(INITIAL_EMPLOYEES);
+  const [spareparts, setSpareparts] = useState(
+    isSupabaseConfigured ? [] : INITIAL_SPAREPARTS,
+  );
+  const [employees, setEmployees] = useState(
+    isSupabaseConfigured ? [] : INITIAL_EMPLOYEES,
+  );
   const [requests, setRequests] = useState([]);
   const [transactions, setTransactions] = useState([]);
+  const [isLoadingAdmin, setIsLoadingAdmin] = useState(isSupabaseConfigured);
 
   useEffect(() => {
     if (!isSupabaseConfigured) return;
 
     const fetchAdminTables = async () => {
       try {
-        const { data: partsData } = await supabase
-          .from("spareparts")
-          .select("*")
-          .order("id", { ascending: false });
-        if (partsData) setSpareparts(partsData);
+        const [partsRes, empRes, reqRes, trxRes] = await Promise.all([
+          supabase.from("spareparts").select("*").order("id", { ascending: false }),
+          supabase.from("employees").select("*").order("id", { ascending: false }),
+          supabase.from("item_requests").select("*").order("id", { ascending: false }),
+          supabase
+            .from("stock_transactions")
+            .select("*")
+            .order("id", { ascending: false }),
+        ]);
 
-        const { data: empData } = await supabase
-          .from("employees")
-          .select("*")
-          .order("id", { ascending: false });
-        if (empData) setEmployees(empData);
-
-        const { data: reqData } = await supabase
-          .from("item_requests")
-          .select("*")
-          .order("id", { ascending: false });
-        if (reqData) setRequests(reqData);
-
-        const { data: trxData } = await supabase
-          .from("stock_transactions")
-          .select("*")
-          .order("id", { ascending: false });
-        if (trxData) setTransactions(trxData);
+        if (partsRes.data) setSpareparts(partsRes.data);
+        if (empRes.data) setEmployees(empRes.data);
+        if (reqRes.data) setRequests(reqRes.data);
+        if (trxRes.data) setTransactions(trxRes.data);
       } catch (err) {
         console.error("Gagal mengambil data admin:", err);
+      } finally {
+        setIsLoadingAdmin(false);
       }
     };
 
@@ -487,8 +486,15 @@ export default function AdminPage({
           </div>
         </header>
 
-        <main className="flex-1 max-w-6xl w-full mx-auto px-5 sm:px-8 py-8 space-y-8">
-          {adminTab === "dashboard" && (
+        <main
+          key={adminTab}
+          className="flex-1 max-w-6xl w-full mx-auto px-5 sm:px-8 py-8 space-y-8 animate-enter"
+        >
+          {isLoadingAdmin ? (
+            <DashboardCardsSkeleton count={4} />
+          ) : (
+            <>
+              {adminTab === "dashboard" && (
             <AdminDashboard
               cars={cars}
               spareparts={spareparts}
@@ -563,6 +569,8 @@ export default function AdminPage({
               onSwitchPreviewRole={onSwitchPreviewRole}
               showToast={showToast}
             />
+          )}
+            </>
           )}
         </main>
       </div>
