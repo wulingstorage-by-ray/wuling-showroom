@@ -21,7 +21,6 @@ import AdminPage from "./components/AdminPage";
 import UserPage from "./components/UserPage";
 import WulingLogo from "./components/WulingLogo";
 import ModalPortal from "./components/ModalPortal";
-import PublicSidebarLayout from "./components/PublicSidebarLayout";
 import { AppBootSkeleton } from "./components/Skeletons";
 
 export default function App() {
@@ -514,19 +513,16 @@ export default function App() {
     showToast(`Status booking diubah menjadi ${newStatus}.`);
   };
 
-  const authShowcaseCar = cars[0] || INITIAL_CARS[0];
+  const authShowcaseCar =
+    cars.find((c) => /binguo|cloud|almaz/i.test(c.name)) ||
+    cars[1] ||
+    cars[0] ||
+    INITIAL_CARS[1];
 
   const renderAuthPage = (mode) => (
-    <PublicSidebarLayout
-      activePage={mode}
-      currentUser={currentUser}
-      navigateTo={navigateTo}
-      handleLogout={handleLogout}
-      headerSubtitle={mode === "login" ? "Masuk Akun" : "Buat Akun Baru"}
-    >
-      <main className="flex-1 flex items-center justify-center p-4 sm:p-8">
-        <div className="w-full max-w-4xl bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden grid lg:grid-cols-12">
-          <div className="lg:col-span-6 p-6 sm:p-8 space-y-5">
+    <div className="min-h-screen bg-stone-50 text-slate-800 flex items-center justify-center p-4 sm:p-6">
+      <div className="w-full max-w-4xl bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden grid lg:grid-cols-12">
+        <div className="lg:col-span-6 p-6 sm:p-8 space-y-5">
             <div className="flex items-center justify-between">
               <button
                 onClick={() => navigateTo("welcome")}
@@ -732,8 +728,7 @@ export default function App() {
             </div>
           </div>
         </div>
-      </main>
-    </PublicSidebarLayout>
+      </div>
   );
 
   if (isAppLoading) {

@@ -70,6 +70,19 @@
   animation: wulingShimmer 1.4s infinite linear;
 }
 
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+button,
+a {
+  touch-action: manipulation;
+}
+
 @media print {
   @page {
     size: A4 landscape;
