@@ -11,6 +11,7 @@ export default function AdminStokMobil({
   handleDeleteCar,
   onUpdateCarStock,
   onUpdateCar,
+  requestConfirm,
 }) {
   const [carCategoryFilter, setCarCategoryFilter] = useState("Semua");
   const [selectedCarModal, setSelectedCarModal] = useState(null);
@@ -26,15 +27,31 @@ export default function AdminStokMobil({
   const handleSaveEditedCar = async (e) => {
     e.preventDefault();
     if (!editCarForm) return;
-    const success = await onUpdateCar(editCarForm);
-    if (success) {
-      setSelectedCarModal({
-        ...editCarForm,
-        price: Number(editCarForm.price),
-        stock: Number(editCarForm.stock),
+
+    const commitSave = async () => {
+      const success = await onUpdateCar(editCarForm);
+      if (success) {
+        setSelectedCarModal({
+          ...editCarForm,
+          price: Number(editCarForm.price),
+          stock: Number(editCarForm.stock),
+        });
+        setIsEditingCar(false);
+      }
+    };
+
+    if (requestConfirm) {
+      requestConfirm({
+        title: "Simpan Perubahan Unit Mobil?",
+        message: `Apakah Anda yakin ingin menyimpan pembaruan data unit "${editCarForm.name}" (Stok: ${editCarForm.stock} unit)?`,
+        confirmLabel: "Ya, Simpan Perubahan",
+        tone: "primary",
+        onConfirm: commitSave,
       });
-      setIsEditingCar(false);
+      return;
     }
+
+    await commitSave();
   };
 
   return (

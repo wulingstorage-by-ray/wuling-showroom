@@ -5,6 +5,8 @@ import {
   UserCircle2,
   LogOut,
   Bell,
+  AlertTriangle,
+  X,
 } from "lucide-react";
 import { supabase, isSupabaseConfigured } from "../lib/supabaseClient";
 import { INITIAL_SPAREPARTS, INITIAL_EMPLOYEES } from "./admin/adminData";
@@ -45,6 +47,37 @@ export default function AdminPage({
   const [requests, setRequests] = useState([]);
   const [transactions, setTransactions] = useState([]);
   const [isLoadingAdmin, setIsLoadingAdmin] = useState(isSupabaseConfigured);
+  const [confirmState, setConfirmState] = useState(null);
+  const [isConfirmLoading, setIsConfirmLoading] = useState(false);
+
+  const requestConfirm = ({
+    title = "Konfirmasi Tindakan Admin",
+    message = "Apakah Anda yakin ingin melanjutkan tindakan ini?",
+    confirmLabel = "Ya, Lanjutkan",
+    cancelLabel = "Batal",
+    tone = "danger",
+    onConfirm,
+  }) => {
+    setConfirmState({
+      title,
+      message,
+      confirmLabel,
+      cancelLabel,
+      tone,
+      onConfirm,
+    });
+  };
+
+  const executeConfirm = async () => {
+    if (!confirmState?.onConfirm || isConfirmLoading) return;
+    setIsConfirmLoading(true);
+    try {
+      await confirmState.onConfirm();
+    } finally {
+      setIsConfirmLoading(false);
+      setConfirmState(null);
+    }
+  };
 
   useEffect(() => {
     if (!isSupabaseConfigured) return;
@@ -388,6 +421,95 @@ export default function AdminPage({
     }
   };
 
+  const confirmLogout = () => {
+    requestConfirm({
+      title: "Keluar dari Panel Admin?",
+      message:
+        "Apakah Anda yakin ingin keluar (Logout) dari sesi Administrator sekarang?",
+      confirmLabel: "Ya, Logout",
+      tone: "danger",
+      onConfirm: () => handleLogout(),
+    });
+  };
+
+  const confirmUpdateBookingStatus = (id, newStatus) => {
+    const target = bookings.find((b) => b.id === id);
+    const isApprove = newStatus === "Confirmed";
+    requestConfirm({
+      title: isApprove
+        ? "Setujui Jadwal Test Drive?"
+        : "Tolak Jadwal Test Drive?",
+      message: `Apakah Anda yakin ingin ${isApprove ? "menyetujui" : "menolak"} booking test drive ${target?.car_name || "unit ini"} atas nama ${target?.customer_name || "customer"}?`,
+      confirmLabel: isApprove ? "Ya, Setujui" : "Ya, Tolak",
+      tone: isApprove ? "primary" : "danger",
+      onConfirm: () => handleUpdateBookingStatus(id, newStatus),
+    });
+  };
+
+  const confirmReplyRequest = (req, decision, replyNote) => {
+    const isApprove = decision === "Disetujui";
+    requestConfirm({
+      title: isApprove
+        ? "Setujui Pembelian & Kurangi Stok?"
+        : "Tolak Permintaan Customer?",
+      message: isApprove
+        ? `Apakah Anda yakin menyetujui ${req.quantity} ${req.item_type === "Mobil" ? "unit" : "pcs"} "${req.item_name}" untuk ${req.customer_name}? Stok gudang akan langsung berkurang.`
+        : `Apakah Anda yakin menolak permintaan "${req.item_name}" dari ${req.customer_name}?`,
+      confirmLabel: isApprove ? "Ya, Setujui" : "Ya, Tolak",
+      tone: isApprove ? "primary" : "danger",
+      onConfirm: () => handleReplyRequest(req, decision, replyNote),
+    });
+  };
+
+  const confirmMarkAdminRead = (reqId) => {
+    requestConfirm({
+      title: "Tandai Notifikasi Sudah Dibaca?",
+      message:
+        "Apakah Anda yakin ingin menandai permintaan barang ini sudah dibaca?",
+      confirmLabel: "Ya, Tandai Dibaca",
+      tone: "primary",
+      onConfirm: () => handleMarkAdminRead(reqId),
+    });
+  };
+
+  const confirmAddCar = (e) => {
+    e?.preventDefault?.();
+    if (!newCarForm.name || !newCarForm.price) {
+      showToast("Nama mobil dan harga wajib diisi!", "error");
+      return;
+    }
+    requestConfirm({
+      title: "Tambah Unit Mobil Baru?",
+      message: `Apakah Anda yakin ingin menambahkan "${newCarForm.name}" (${newCarForm.category}, stok ${newCarForm.stock}) ke database showroom?`,
+      confirmLabel: "Ya, Tambah Mobil",
+      tone: "primary",
+      onConfirm: () => handleAddCar(),
+    });
+  };
+
+  const confirmDeleteCar = (id) => {
+    const target = cars.find((c) => c.id === id);
+    requestConfirm({
+      title: "Hapus Unit Mobil?",
+      message: `Apakah Anda yakin ingin menghapus permanen unit "${target?.name || "mobil ini"}" dari daftar showroom?`,
+      confirmLabel: "Ya, Hapus Unit",
+      tone: "danger",
+      onConfirm: () => handleDeleteCar(id),
+    });
+  };
+
+  const confirmUpdateCarStock = (id, delta) => {
+    const target = cars.find((c) => c.id === id);
+    const isAdd = delta > 0;
+    requestConfirm({
+      title: isAdd ? "Tambah Stok Mobil?" : "Kurangi Stok Mobil?",
+      message: `Apakah Anda yakin ingin ${isAdd ? `menambah +${delta}` : `mengurangi ${delta}`} unit stok "${target?.name || "mobil ini"}"? Perubahan akan tercatat di laporan gudang.`,
+      confirmLabel: isAdd ? "Ya, Tambah Stok" : "Ya, Kurangi Stok",
+      tone: isAdd ? "primary" : "danger",
+      onConfirm: () => onUpdateCarStock(id, delta),
+    });
+  };
+
   const getPageTitle = () => {
     if (adminTab === "dashboard") return "Dashboard Utama Admin";
     if (adminTab === "notifikasi") return "Notifikasi Permintaan Barang";
@@ -410,7 +532,7 @@ export default function AdminPage({
         totalSparepartUnits={totalSparepartUnits}
         employeesCount={employees.length}
         unreadNotifCount={unreadNotifCount}
-        handleLogout={handleLogout}
+        handleLogout={confirmLogout}
       />
 
       <div className="flex-1 flex flex-col min-w-0">
@@ -475,7 +597,7 @@ export default function AdminPage({
               </div>
 
               <button
-                onClick={handleLogout}
+                onClick={confirmLogout}
                 className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-red-600 text-white text-xs font-semibold flex items-center gap-1.5 transition"
                 title="Keluar dari akun Admin"
               >
@@ -504,76 +626,149 @@ export default function AdminPage({
               partCategories={partCategories}
               totalCarUnits={totalCarUnits}
               totalSparepartUnits={totalSparepartUnits}
-              activeEmployeesCount={activeEmployeesCount}
-              switchAdminTab={switchAdminTab}
-              handleUpdateBookingStatus={handleUpdateBookingStatus}
-            />
-          )}
+                  activeEmployeesCount={activeEmployeesCount}
+                  switchAdminTab={switchAdminTab}
+                  handleUpdateBookingStatus={confirmUpdateBookingStatus}
+                />
+              )}
 
-          {adminTab === "notifikasi" && (
-            <AdminNotifikasi
-              requests={requests}
-              cars={cars}
-              spareparts={spareparts}
-              onReplyRequest={handleReplyRequest}
-              onMarkAdminRead={handleMarkAdminRead}
-            />
-          )}
+              {adminTab === "notifikasi" && (
+                <AdminNotifikasi
+                  requests={requests}
+                  cars={cars}
+                  spareparts={spareparts}
+                  onReplyRequest={confirmReplyRequest}
+                  onMarkAdminRead={confirmMarkAdminRead}
+                />
+              )}
 
-          {adminTab === "stok-mobil" && (
-            <AdminStokMobil
-              cars={cars}
-              carCategories={carCategories}
-              newCarForm={newCarForm}
-              setNewCarForm={setNewCarForm}
-              handleAddCar={handleAddCar}
-              handleDeleteCar={handleDeleteCar}
-              onUpdateCarStock={onUpdateCarStock}
-              onUpdateCar={handleUpdateCar}
-            />
-          )}
+              {adminTab === "stok-mobil" && (
+                <AdminStokMobil
+                  cars={cars}
+                  carCategories={carCategories}
+                  newCarForm={newCarForm}
+                  setNewCarForm={setNewCarForm}
+                  handleAddCar={confirmAddCar}
+                  handleDeleteCar={confirmDeleteCar}
+                  onUpdateCarStock={confirmUpdateCarStock}
+                  onUpdateCar={handleUpdateCar}
+                  requestConfirm={requestConfirm}
+                />
+              )}
 
-          {adminTab === "stok-sparepart" && (
-            <AdminStokSparepart
-              spareparts={spareparts}
-              setSpareparts={setSpareparts}
-              partCategories={partCategories}
-              onTransactionLogged={appendTransaction}
-              showToast={showToast}
-            />
-          )}
+              {adminTab === "stok-sparepart" && (
+                <AdminStokSparepart
+                  spareparts={spareparts}
+                  setSpareparts={setSpareparts}
+                  partCategories={partCategories}
+                  onTransactionLogged={appendTransaction}
+                  requestConfirm={requestConfirm}
+                  showToast={showToast}
+                />
+              )}
 
-          {adminTab === "laporan" && (
-            <AdminLaporan
-              cars={cars}
-              spareparts={spareparts}
-              transactions={transactions}
-              onQuickStockTransaction={handleQuickStockTransaction}
-              showToast={showToast}
-            />
-          )}
+              {adminTab === "laporan" && (
+                <AdminLaporan
+                  cars={cars}
+                  spareparts={spareparts}
+                  transactions={transactions}
+                  onQuickStockTransaction={handleQuickStockTransaction}
+                  requestConfirm={requestConfirm}
+                  showToast={showToast}
+                />
+              )}
 
-          {adminTab === "karyawan" && (
-            <AdminKaryawan
-              employees={employees}
-              setEmployees={setEmployees}
-              showToast={showToast}
-            />
-          )}
+              {adminTab === "karyawan" && (
+                <AdminKaryawan
+                  employees={employees}
+                  setEmployees={setEmployees}
+                  requestConfirm={requestConfirm}
+                  showToast={showToast}
+                />
+              )}
 
-          {adminTab === "auth-token" && (
-            <AdminAuthToken
-              employees={employees}
-              setEmployees={setEmployees}
-              currentUser={currentUser}
-              onSwitchPreviewRole={onSwitchPreviewRole}
-              showToast={showToast}
-            />
-          )}
+              {adminTab === "auth-token" && (
+                <AdminAuthToken
+                  employees={employees}
+                  setEmployees={setEmployees}
+                  currentUser={currentUser}
+                  onSwitchPreviewRole={onSwitchPreviewRole}
+                  requestConfirm={requestConfirm}
+                  showToast={showToast}
+                />
+              )}
             </>
           )}
         </main>
       </div>
+
+      {/* Modal Konfirmasi Terpusat untuk Semua Aksi Admin */}
+      {confirmState && (
+        <div className="fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-xs flex items-center justify-center p-4 animate-fade">
+          <div className="bg-white rounded-2xl max-w-md w-full border border-slate-200 shadow-2xl overflow-hidden animate-modal">
+            <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <div
+                  className={`w-9 h-9 rounded-xl flex items-center justify-center ${
+                    confirmState.tone === "danger"
+                      ? "bg-red-50 text-red-600"
+                      : "bg-amber-50 text-amber-600"
+                  }`}
+                >
+                  <AlertTriangle className="w-5 h-5" />
+                </div>
+                <div>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                    Konfirmasi Admin
+                  </span>
+                  <h4 className="font-bold text-sm text-slate-900">
+                    {confirmState.title}
+                  </h4>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={isConfirmLoading}
+                onClick={() => setConfirmState(null)}
+                className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-50"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-5">
+              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                {confirmState.message}
+              </p>
+
+              <div className="flex items-center justify-end gap-2.5">
+                <button
+                  type="button"
+                  disabled={isConfirmLoading}
+                  onClick={() => setConfirmState(null)}
+                  className="px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-stone-50 text-xs font-semibold text-slate-700 transition disabled:opacity-50"
+                >
+                  {confirmState.cancelLabel || "Batal"}
+                </button>
+                <button
+                  type="button"
+                  disabled={isConfirmLoading}
+                  onClick={executeConfirm}
+                  className={`px-4 py-2.5 rounded-xl text-white text-xs font-semibold transition disabled:opacity-60 ${
+                    confirmState.tone === "danger"
+                      ? "bg-red-600 hover:bg-red-700"
+                      : "bg-slate-900 hover:bg-slate-800"
+                  }`}
+                >
+                  {isConfirmLoading
+                    ? "Memproses..."
+                    : confirmState.confirmLabel || "Ya, Lanjutkan"}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

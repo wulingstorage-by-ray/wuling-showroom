@@ -445,7 +445,7 @@ export default function App() {
   };
 
   const handleAddCar = async (e) => {
-    e.preventDefault();
+    e?.preventDefault?.();
     if (!newCarForm.name || !newCarForm.price) {
       showToast("Nama mobil dan harga wajib diisi!", "error");
       return;
@@ -555,7 +555,6 @@ export default function App() {
   };
 
   const handleDeleteCar = async (id) => {
-    if (!window.confirm("Hapus unit mobil ini dari daftar showroom?")) return;
     if (isSupabaseConfigured) {
       const { error } = await supabase.from("cars").delete().eq("id", id);
       if (error) {

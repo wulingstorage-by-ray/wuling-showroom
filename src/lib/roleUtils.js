@@ -151,3 +151,13 @@ export function generateAuthTokenCode(division, sequenceNo = 1) {
   }
   return `WLG-${prefix}-${seqStr}-${rand}`;
 }
+
+export function generateSuperTokenCode(division) {
+  const { prefix } = getDivisionMeta(division);
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let rand = "";
+  for (let i = 0; i < 5; i += 1) {
+    rand += chars[Math.floor(Math.random() * chars.length)];
+  }
+  return `WLG-SUPER-${prefix}-${rand}`;
+}

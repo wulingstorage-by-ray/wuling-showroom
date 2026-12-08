@@ -15,6 +15,7 @@ export default function AdminLaporan({
   spareparts,
   transactions,
   onQuickStockTransaction,
+  requestConfirm,
   showToast,
 }) {
   const [startDate, setStartDate] = useState("");
@@ -39,12 +40,29 @@ export default function AdminLaporan({
       if (showToast) showToast("Pilih barang terlebih dahulu!", "error");
       return;
     }
-    setIsSavingTrx(true);
-    const ok = await onQuickStockTransaction(trxForm);
-    setIsSavingTrx(false);
-    if (ok) {
-      setTrxForm((prev) => ({ ...prev, quantity: 1, note: "" }));
+
+    const commitTrx = async () => {
+      setIsSavingTrx(true);
+      const ok = await onQuickStockTransaction(trxForm);
+      setIsSavingTrx(false);
+      if (ok) {
+        setTrxForm((prev) => ({ ...prev, quantity: 1, note: "" }));
+      }
+    };
+
+    if (requestConfirm) {
+      const itemLabel = selectedTrxItem?.name || "item terpilih";
+      requestConfirm({
+        title: `Catat Transaksi Barang ${trxForm.transactionType}?`,
+        message: `Apakah Anda yakin mencatat ${trxForm.transactionType} sebanyak ${trxForm.quantity} untuk "${itemLabel}"? Stok gudang akan langsung diperbarui.`,
+        confirmLabel: `Ya, Catat ${trxForm.transactionType}`,
+        tone: trxForm.transactionType === "Keluar" ? "danger" : "primary",
+        onConfirm: commitTrx,
+      });
+      return;
     }
+
+    await commitTrx();
   };
 
   // Filter transaksi berdasarkan tanggal
@@ -355,7 +373,20 @@ export default function AdminLaporan({
 
           <button
             type="button"
-            onClick={handlePrintOrPdf}
+            onClick={() => {
+              if (requestConfirm) {
+                requestConfirm({
+                  title: "Cetak / Simpan PDF Laporan?",
+                  message:
+                    "Apakah Anda yakin ingin membuka dialog cetak / ekspor PDF Laporan Gudang?",
+                  confirmLabel: "Ya, Cetak",
+                  tone: "primary",
+                  onConfirm: () => handlePrintOrPdf(),
+                });
+              } else {
+                handlePrintOrPdf();
+              }
+            }}
             className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition"
           >
             <Printer className="w-3.5 h-3.5" />
@@ -364,7 +395,20 @@ export default function AdminLaporan({
 
           <button
             type="button"
-            onClick={handlePrintOrPdf}
+            onClick={() => {
+              if (requestConfirm) {
+                requestConfirm({
+                  title: "Download PDF Laporan Gudang?",
+                  message:
+                    "Apakah Anda yakin ingin mengunduh / mencetak versi PDF Laporan Gudang?",
+                  confirmLabel: "Ya, Download PDF",
+                  tone: "primary",
+                  onConfirm: () => handlePrintOrPdf(),
+                });
+              } else {
+                handlePrintOrPdf();
+              }
+            }}
             className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition"
           >
             <FileDown className="w-3.5 h-3.5" />
@@ -373,7 +417,20 @@ export default function AdminLaporan({
 
           <button
             type="button"
-            onClick={handleDownloadCsv}
+            onClick={() => {
+              if (requestConfirm) {
+                requestConfirm({
+                  title: "Download Excel (CSV) Laporan?",
+                  message:
+                    "Apakah Anda yakin ingin mengunduh file Excel (CSV) rekap Laporan Gudang?",
+                  confirmLabel: "Ya, Download CSV",
+                  tone: "primary",
+                  onConfirm: () => handleDownloadCsv(),
+                });
+              } else {
+                handleDownloadCsv();
+              }
+            }}
             className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition"
           >
             <FileSpreadsheet className="w-3.5 h-3.5" />
