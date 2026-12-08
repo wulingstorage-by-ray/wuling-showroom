@@ -29,8 +29,9 @@ export default function AdminSidebar({
     <>
       {isSidebarOpen && (
         <div
+          data-print-overlay="true"
           onClick={() => setIsSidebarOpen(false)}
-          className="fixed inset-0 z-30 bg-slate-900/30 backdrop-blur-xs lg:hidden"
+          className="fixed inset-0 z-30 bg-slate-900/30 backdrop-blur-xs lg:hidden print:hidden"
         />
       )}
 

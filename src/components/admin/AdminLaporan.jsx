@@ -182,6 +182,247 @@ export default function AdminLaporan({
     window.print();
   };
 
+  const handleDownloadPdf = async () => {
+    try {
+      const [{ jsPDF }, { default: autoTable }] = await Promise.all([
+        import("jspdf"),
+        import("jspdf-autotable"),
+      ]);
+
+      const doc = new jsPDF({
+        orientation: "landscape",
+        unit: "mm",
+        format: "a4",
+      });
+
+      const pageW = doc.internal.pageSize.getWidth();
+      const pageH = doc.internal.pageSize.getHeight();
+      const margin = 12;
+      const contentW = pageW - margin * 2;
+      const centerX = pageW / 2;
+
+      // Header WULING MOTORS
+      doc.setTextColor(15, 23, 42);
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(17);
+      doc.text("WULING MOTORS", centerX, 15, { align: "center" });
+
+      doc.setFontSize(10.5);
+      doc.setTextColor(51, 65, 85);
+      doc.text("LAPORAN PERSEDIAAN DAN TRANSAKSI GUDANG", centerX, 20.5, {
+        align: "center",
+      });
+
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(8.5);
+      doc.setTextColor(100, 116, 139);
+      doc.text(`Periode: ${periodLabel}`, centerX, 25, { align: "center" });
+      doc.text(`Dicetak pada: ${printedAtLabel}`, centerX, 29, {
+        align: "center",
+      });
+
+      // Red divider line
+      doc.setDrawColor(220, 38, 38);
+      doc.setLineWidth(0.7);
+      doc.line(margin, 32, pageW - margin, 32);
+
+      // 4 Summary Cards
+      const boxGap = 4;
+      const boxW = (contentW - boxGap * 3) / 4;
+      const boxY = 35.5;
+      const boxH = 15;
+      const summaryCards = [
+        { label: "Total Jenis Barang", val: String(totalJenisBarang), color: [15, 23, 42] },
+        { label: "Total Stok Saat Ini", val: String(totalStokSaatIni), color: [15, 23, 42] },
+        { label: "Total Barang Masuk", val: String(totalBarangMasuk), color: [4, 120, 87] },
+        { label: "Total Barang Keluar", val: String(totalBarangKeluar), color: [220, 38, 38] },
+      ];
+
+      summaryCards.forEach((card, i) => {
+        const bx = margin + i * (boxW + boxGap);
+        doc.setFillColor(248, 250, 252);
+        doc.setDrawColor(226, 232, 240);
+        doc.setLineWidth(0.3);
+        doc.roundedRect(bx, boxY, boxW, boxH, 1.5, 1.5, "FD");
+
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(8);
+        doc.setTextColor(100, 116, 139);
+        doc.text(card.label, bx + boxW / 2, boxY + 5.2, { align: "center" });
+
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(13);
+        doc.setTextColor(...card.color);
+        doc.text(card.val, bx + boxW / 2, boxY + 12, { align: "center" });
+      });
+
+      const drawSectionBanner = (yPos, title) => {
+        doc.setFillColor(241, 245, 249);
+        doc.rect(margin, yPos, contentW, 6.5, "F");
+        doc.setFillColor(220, 38, 38);
+        doc.rect(margin, yPos, 1.4, 6.5, "F");
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(8.5);
+        doc.setTextColor(15, 23, 42);
+        doc.text(title, margin + 3.5, yPos + 4.4);
+      };
+
+      // Section 1: DATA PERSEDIAAN BARANG SAAT INI
+      let curY = boxY + boxH + 5;
+      drawSectionBanner(curY, "DATA PERSEDIAAN BARANG SAAT INI");
+
+      autoTable(doc, {
+        startY: curY + 8,
+        margin: { left: margin, right: margin },
+        head: [
+          [
+            "No",
+            "Kode",
+            "Nama Barang",
+            "Kategori",
+            "Stok",
+            "Satuan",
+            "Lokasi",
+            "Status",
+          ],
+        ],
+        body: allInventory.map((item, idx) => [
+          idx + 1,
+          item.code,
+          item.name.toUpperCase(),
+          item.category.toUpperCase(),
+          item.stock,
+          item.unit,
+          item.location,
+          getStockStatus(item.stock),
+        ]),
+        theme: "grid",
+        styles: {
+          font: "helvetica",
+          fontSize: 7.5,
+          cellPadding: 2,
+          textColor: [15, 23, 42],
+          lineColor: [226, 232, 240],
+          lineWidth: 0.2,
+          fillColor: [255, 255, 255],
+        },
+        headStyles: {
+          fillColor: [30, 41, 59],
+          textColor: [255, 255, 255],
+          fontStyle: "bold",
+          fontSize: 7.5,
+        },
+        columnStyles: {
+          0: { halign: "center", cellWidth: 10 },
+          1: { cellWidth: 26 },
+          4: { halign: "center", cellWidth: 14, fontStyle: "bold" },
+          5: { halign: "center", cellWidth: 16 },
+          7: { halign: "center", cellWidth: 22, fontStyle: "bold" },
+        },
+        didParseCell(data) {
+          if (data.section === "body" && data.column.index === 7) {
+            const val = String(data.cell.raw || "");
+            if (val === "Tersedia") data.cell.styles.textColor = [4, 120, 87];
+            else if (val === "Menipis") data.cell.styles.textColor = [217, 119, 6];
+            else data.cell.styles.textColor = [220, 38, 38];
+          }
+        },
+      });
+
+      // Section 2: RIWAYAT TRANSAKSI GUDANG
+      curY = (doc.lastAutoTable?.finalY || curY + 25) + 6;
+      if (curY > pageH - 34) {
+        doc.addPage();
+        curY = 14;
+      }
+      drawSectionBanner(curY, "RIWAYAT TRANSAKSI GUDANG");
+
+      autoTable(doc, {
+        startY: curY + 8,
+        margin: { left: margin, right: margin },
+        head: [
+          [
+            "No",
+            "Tanggal",
+            "Kode Barang",
+            "Nama Barang",
+            "Jenis",
+            "Jumlah",
+            "Admin",
+            "Keterangan",
+          ],
+        ],
+        body:
+          filteredTransactions.length > 0
+            ? filteredTransactions.map((trx, idx) => [
+                idx + 1,
+                formatDateDash(trx.created_at),
+                trx.item_code || "-",
+                String(trx.item_name || "-").toUpperCase(),
+                String(trx.transaction_type || "-").toUpperCase(),
+                Number(trx.quantity || 0),
+                "Administrator Wuling",
+                trx.note || "-",
+              ])
+            : [["-", "-", "-", "Belum ada riwayat transaksi pada periode ini", "-", "-", "-", "-"]],
+        theme: "grid",
+        styles: {
+          font: "helvetica",
+          fontSize: 7.5,
+          cellPadding: 2,
+          textColor: [15, 23, 42],
+          lineColor: [226, 232, 240],
+          lineWidth: 0.2,
+          fillColor: [255, 255, 255],
+        },
+        headStyles: {
+          fillColor: [30, 41, 59],
+          textColor: [255, 255, 255],
+          fontStyle: "bold",
+          fontSize: 7.5,
+        },
+        columnStyles: {
+          0: { halign: "center", cellWidth: 10 },
+          1: { cellWidth: 24 },
+          2: { cellWidth: 26 },
+          4: { halign: "center", cellWidth: 20, fontStyle: "bold" },
+          5: { halign: "center", cellWidth: 16, fontStyle: "bold" },
+        },
+        didParseCell(data) {
+          if (data.section === "body" && data.column.index === 4) {
+            const val = String(data.cell.raw || "");
+            if (val === "MASUK") data.cell.styles.textColor = [4, 120, 87];
+            else if (val === "KELUAR") data.cell.styles.textColor = [220, 38, 38];
+          }
+        },
+      });
+
+      const totalPages = doc.getNumberOfPages();
+      for (let i = 1; i <= totalPages; i += 1) {
+        doc.setPage(i);
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(7.5);
+        doc.setTextColor(148, 163, 184);
+        doc.text(
+          `Laporan Gudang Wuling | Halaman ${i}${totalPages > 1 ? ` dari ${totalPages}` : ""}`,
+          pageW - margin,
+          pageH - 7,
+          { align: "right" },
+        );
+      }
+
+      doc.save("Laporan_Gudang_Wuling_2026.pdf");
+      if (showToast) {
+        showToast("File PDF berhasil diunduh!");
+      }
+    } catch (err) {
+      console.error("Gagal membuat file PDF:", err);
+      if (showToast) {
+        showToast("Gagal membuat file PDF.", "error");
+      }
+    }
+  };
+
   const formatDateDash = (isoStr) => {
     const d = isoStr ? new Date(isoStr) : new Date();
     const dd = String(d.getDate()).padStart(2, "0");
@@ -693,14 +934,14 @@ export default function AdminLaporan({
                 requestConfirm({
                   title: "Download PDF Laporan Gudang?",
                   message:
-                    "Apakah Anda yakin ingin mengunduh / mencetak versi PDF Laporan Gudang?",
+                    "Apakah Anda yakin ingin langsung mengunduh file PDF Laporan Gudang?",
                   confirmLabel: "Ya, Download PDF",
                   tone: "primary",
                   closeBeforeRun: true,
-                  onConfirm: () => handlePrintOrPdf(),
+                  onConfirm: () => handleDownloadPdf(),
                 });
               } else {
-                handlePrintOrPdf();
+                handleDownloadPdf();
               }
             }}
             className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition"

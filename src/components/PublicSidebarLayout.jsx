@@ -51,7 +51,8 @@ export default function PublicSidebarLayout({
       {/* Overlay gelap tipis hanya saat sidebar dibuka di layar HP */}
       {isSidebarOpen && (
         <div
-          className="fixed inset-0 bg-slate-900/30 backdrop-blur-[1px] z-30 lg:hidden"
+          data-print-overlay="true"
+          className="fixed inset-0 bg-slate-900/30 backdrop-blur-[1px] z-30 lg:hidden print:hidden"
           onClick={() => setIsSidebarOpen(false)}
         />
       )}

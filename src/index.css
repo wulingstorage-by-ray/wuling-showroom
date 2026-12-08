@@ -96,7 +96,10 @@ a {
     print-color-adjust: exact;
   }
 
-  [data-modal-portal="true"] {
+  [data-modal-portal="true"],
+  [data-print-overlay="true"],
+  aside,
+  header {
     display: none !important;
   }
 }
