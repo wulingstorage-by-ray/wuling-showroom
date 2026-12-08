@@ -1,17 +1,14 @@
 import React, { useState } from "react";
-import {
-  Home,
-  LogIn,
-  UserPlus,
-  MapPin,
-  Clock,
-  Award,
-  ExternalLink,
-} from "lucide-react";
+import { MapPin, Clock, Award, ExternalLink } from "lucide-react";
 import { formatRupiah } from "../lib/supabaseClient";
-import WulingLogo from "./WulingLogo";
+import PublicSidebarLayout from "./PublicSidebarLayout";
 
-export default function DashboardPage({ cars, navigateTo }) {
+export default function DashboardPage({
+  cars,
+  currentUser,
+  navigateTo,
+  handleLogout,
+}) {
   const [selectedCategory, setSelectedCategory] = useState("Semua");
 
   const filteredCars =
@@ -20,47 +17,14 @@ export default function DashboardPage({ cars, navigateTo }) {
       : cars.filter((car) => car.category === selectedCategory);
 
   return (
-    <div className="min-h-screen bg-stone-50 text-slate-800">
-      {/* Navbar Halaman Dashboard Cabang */}
-      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200">
-        <div className="max-w-6xl mx-auto px-6 py-3.5 flex items-center justify-between">
-          <div>
-            <WulingLogo className="h-5 sm:h-6 w-auto object-contain" />
-            <span className="text-[11px] text-slate-500 block mt-1">
-              Jakarta Timur • Profil Cabang & Galeri Kendaraan
-            </span>
-          </div>
-
-          {/* Navigasi kembali ke Welcome, Register, dan Login */}
-          <nav className="flex items-center gap-3 sm:gap-5">
-            <button
-              onClick={() => navigateTo("welcome")}
-              className="flex items-center gap-1.5 text-xs sm:text-sm font-medium text-slate-600 hover:text-red-600 transition"
-            >
-              <Home className="w-4 h-4" />
-              <span>Welcome</span>
-            </button>
-
-            <button
-              onClick={() => navigateTo("register")}
-              className="flex items-center gap-1.5 text-xs sm:text-sm font-medium text-slate-600 hover:text-red-600 transition"
-            >
-              <UserPlus className="w-4 h-4" />
-              <span>Register</span>
-            </button>
-
-            <button
-              onClick={() => navigateTo("login")}
-              className="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition"
-            >
-              <LogIn className="w-4 h-4" />
-              <span>Login</span>
-            </button>
-          </nav>
-        </div>
-      </header>
-
-      <main className="max-w-6xl mx-auto px-6 py-10 space-y-12">
+    <PublicSidebarLayout
+      activePage="dashboard"
+      currentUser={currentUser}
+      navigateTo={navigateTo}
+      handleLogout={handleLogout}
+      headerSubtitle="Profile Cabang Jakarta Timur"
+    >
+      <main className="max-w-6xl w-full mx-auto px-5 sm:px-8 py-8 sm:py-10 space-y-12 animate-enter">
         {/* Profil Perusahaan, Foto Showroom & Mini Google Maps */}
         <section className="bg-white p-6 sm:p-8 rounded-2xl border border-slate-200 shadow-sm space-y-8">
           <div className="grid lg:grid-cols-12 gap-8 items-center">
@@ -71,7 +35,7 @@ export default function DashboardPage({ cars, navigateTo }) {
               </div>
 
               <h2 className="text-2xl sm:text-3xl font-bold text-slate-900 leading-snug">
-                Tentang Showroom Wuling Cabang Jakarta Timur
+                Profile Cabang Wuling Motors Jakarta Timur
               </h2>
 
               <p className="text-slate-600 leading-relaxed text-sm">
@@ -130,8 +94,8 @@ export default function DashboardPage({ cars, navigateTo }) {
                   <span>Peta Lokasi Showroom (Kramat Jati, Jakarta Timur)</span>
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Klik "Buka Rute Maps" untuk petunjuk arah langsung melalui
-                  Google Maps
+                  Klik &ldquo;Buka Rute Maps&rdquo; untuk petunjuk arah langsung
+                  melalui Google Maps
                 </p>
               </div>
 
@@ -230,6 +194,6 @@ export default function DashboardPage({ cars, navigateTo }) {
           </div>
         </section>
       </main>
-    </div>
+    </PublicSidebarLayout>
   );
 }

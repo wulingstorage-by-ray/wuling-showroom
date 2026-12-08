@@ -21,6 +21,7 @@ import AdminPage from "./components/AdminPage";
 import UserPage from "./components/UserPage";
 import WulingLogo from "./components/WulingLogo";
 import ModalPortal from "./components/ModalPortal";
+import PublicSidebarLayout from "./components/PublicSidebarLayout";
 import { AppBootSkeleton } from "./components/Skeletons";
 
 export default function App() {
@@ -513,21 +514,31 @@ export default function App() {
     showToast(`Status booking diubah menjadi ${newStatus}.`);
   };
 
-  const renderAuthPage = (mode) => (
-    <div className="min-h-screen bg-stone-50 text-slate-800 flex items-center justify-center p-6">
-      <div className="w-full max-w-md bg-white border border-slate-200 rounded-2xl p-8 shadow-sm space-y-6">
-        <div className="flex items-center justify-between">
-          <button
-            onClick={() => navigateTo("welcome")}
-            className="text-xs font-medium text-slate-500 hover:text-slate-900"
-          >
-            ← Kembali ke Welcome
-          </button>
-          <WulingLogo className="h-5 sm:h-6 w-auto object-contain shrink-0" />
-        </div>
+  const authShowcaseCar = cars[0] || INITIAL_CARS[0];
 
-        <div>
-          <h2 className="text-2xl font-bold text-slate-900">
+  const renderAuthPage = (mode) => (
+    <PublicSidebarLayout
+      activePage={mode}
+      currentUser={currentUser}
+      navigateTo={navigateTo}
+      handleLogout={handleLogout}
+      headerSubtitle={mode === "login" ? "Masuk Akun" : "Buat Akun Baru"}
+    >
+      <main className="flex-1 flex items-center justify-center p-4 sm:p-8">
+        <div className="w-full max-w-4xl bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden grid lg:grid-cols-12">
+          <div className="lg:col-span-6 p-6 sm:p-8 space-y-5">
+            <div className="flex items-center justify-between">
+              <button
+                onClick={() => navigateTo("welcome")}
+                className="text-xs font-medium text-slate-500 hover:text-slate-900"
+              >
+                ← Kembali ke Welcome
+              </button>
+              <WulingLogo className="h-5 sm:h-6 w-auto object-contain shrink-0" />
+            </div>
+
+            <div>
+              <h2 className="text-2xl font-bold text-slate-900">
             {mode === "login" ? "Masuk ke Akun" : "Buat Akun Baru"}
           </h2>
           <p className="text-xs text-slate-500 mt-1">
@@ -685,11 +696,44 @@ export default function App() {
               >
                 Login di sini
               </button>
-            </>
-          )}
+              </>
+            )}
+          </div>
+          </div>
+
+          {/* Foto Mobil Wuling di samping form Login / Register */}
+          <div className="lg:col-span-6 relative bg-slate-900 min-h-[240px] lg:min-h-[540px] flex flex-col justify-end overflow-hidden order-first lg:order-last">
+            <img
+              src={authShowcaseCar?.image}
+              alt={authShowcaseCar?.name || "Mobil Wuling Motors"}
+              className="absolute inset-0 w-full h-full object-cover"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-900/35 to-slate-900/15" />
+
+            <div className="relative z-10 p-6 sm:p-8 text-white space-y-2.5">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-red-600 text-white text-[11px] font-bold tracking-wide shadow-xs">
+                Showroom Wuling • Jakarta Timur
+              </span>
+              <h3 className="text-xl sm:text-2xl font-bold leading-snug">
+                {authShowcaseCar?.name || "Wuling Motors Indonesia"}
+              </h3>
+              <p className="text-xs text-slate-200 leading-relaxed line-clamp-2">
+                {authShowcaseCar?.description ||
+                  "Nikmati pengalaman berkendara mobil listrik dan keluarga modern bersama Dealer Resmi 3S Wuling Motors."}
+              </p>
+              <div className="pt-1 flex flex-wrap items-center gap-2 text-[11px] text-slate-300 font-medium">
+                <span className="px-2.5 py-1 rounded-lg bg-white/10 border border-white/15 backdrop-blur-xs">
+                  {authShowcaseCar?.category || "Electric Vehicle"}
+                </span>
+                <span className="px-2.5 py-1 rounded-lg bg-white/10 border border-white/15 backdrop-blur-xs">
+                  {authShowcaseCar?.range_or_engine || "EV Ready"}
+                </span>
+              </div>
+            </div>
+          </div>
         </div>
-      </div>
-    </div>
+      </main>
+    </PublicSidebarLayout>
   );
 
   if (isAppLoading) {
@@ -725,7 +769,12 @@ export default function App() {
           />
         )}
         {activePage === "dashboard" && (
-          <DashboardPage cars={cars} navigateTo={navigateTo} />
+          <DashboardPage
+            cars={cars}
+            currentUser={currentUser}
+            navigateTo={navigateTo}
+            handleLogout={handleLogout}
+          />
         )}
         {activePage === "login" && renderAuthPage("login")}
         {activePage === "register" && renderAuthPage("register")}
