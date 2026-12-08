@@ -24,18 +24,11 @@ export default function DashboardPage({ cars, navigateTo }) {
       {/* Navbar Halaman Dashboard Cabang */}
       <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200">
         <div className="max-w-6xl mx-auto px-6 py-3.5 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-9 rounded-lg bg-red-50 border border-red-100 flex items-center justify-center shrink-0">
-              <WulingLogo className="w-7 h-4" />
-            </div>
-            <div>
-              <span className="font-bold text-sm sm:text-base text-slate-900 block leading-none">
-                Wuling Motors Jakarta Timur
-              </span>
-              <span className="text-[11px] text-slate-500">
-                Profil Cabang & Galeri Kendaraan
-              </span>
-            </div>
+          <div>
+            <WulingLogo className="h-5 sm:h-6 w-auto object-contain" />
+            <span className="text-[11px] text-slate-500 block mt-1">
+              Jakarta Timur • Profil Cabang & Galeri Kendaraan
+            </span>
           </div>
 
           {/* Navigasi kembali ke Welcome, Register, dan Login */}

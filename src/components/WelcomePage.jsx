@@ -79,18 +79,11 @@ export default function WelcomePage({
           {/* Bagian Atas Sidebar */}
           <div className="p-5 overflow-y-auto">
             <div className="flex items-center justify-between mb-6">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-9 rounded-lg bg-red-50 border border-red-100 flex items-center justify-center shrink-0">
-                  <WulingLogo className="w-7 h-4" />
-                </div>
-                <div>
-                  <h1 className="font-bold text-base text-slate-900 leading-none">
-                    Wuling Motors
-                  </h1>
-                  <span className="text-[11px] text-slate-500">
-                    Cabang Jakarta Timur
-                  </span>
-                </div>
+              <div>
+                <WulingLogo className="h-5 w-auto object-contain" />
+                <span className="text-[11px] text-slate-500 block mt-1">
+                  Showroom Cabang Jakarta Timur
+                </span>
               </div>
               <button
                 onClick={() => setIsSidebarOpen(false)}
@@ -247,12 +240,10 @@ export default function WelcomePage({
               </button>
 
               {!isSidebarOpen && (
-                <div className="flex items-center gap-2">
-                  <div className="w-8 h-7 rounded-md bg-red-50 border border-red-100 flex items-center justify-center">
-                    <WulingLogo className="w-6 h-3.5" />
-                  </div>
-                  <span className="font-bold text-sm text-slate-900">
-                    Wuling Motors
+                <div className="flex items-center gap-2.5">
+                  <WulingLogo className="h-5 w-auto object-contain" />
+                  <span className="text-[11px] font-medium text-slate-500 hidden sm:inline">
+                    Jakarta Timur
                   </span>
                 </div>
               )}

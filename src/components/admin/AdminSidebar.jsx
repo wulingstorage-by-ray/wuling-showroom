@@ -47,18 +47,11 @@ export default function AdminSidebar({
         <div className="w-64 flex flex-col h-full justify-between">
           <div>
             <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <div className="w-9 h-8 rounded-lg bg-red-50 border border-red-100 flex items-center justify-center shrink-0">
-                  <WulingLogo className="w-6 h-3.5" />
-                </div>
-                <div>
-                  <span className="font-bold text-sm text-slate-900 block leading-none">
-                    Wuling Admin
-                  </span>
-                  <span className="text-[11px] text-slate-500">
-                    Cabang Jakarta Timur
-                  </span>
-                </div>
+              <div>
+                <WulingLogo className="h-4.5 w-auto object-contain" />
+                <span className="text-[11px] text-slate-500 block mt-1">
+                  Admin Panel • Jakarta Timur
+                </span>
               </div>
 
               <button

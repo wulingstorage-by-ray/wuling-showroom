@@ -285,18 +285,14 @@ export default function EmployeePage({ currentUser, handleLogout, showToast }) {
       <div className="min-h-screen bg-stone-50 text-slate-800 flex flex-col">
         <header className="bg-white border-b border-slate-200 px-6 py-3.5">
           <div className="max-w-3xl mx-auto flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-9 rounded-lg bg-red-50 border border-red-100 flex items-center justify-center shrink-0">
-                <WulingLogo className="w-7 h-4" />
-              </div>
-              <div>
-                <span className="font-bold text-sm text-slate-900 block leading-none">
-                  Aktivasi Biodata Karyawan Baru
-                </span>
-                <span className="text-[11px] text-slate-500">
-                  {currentUser?.email}
-                </span>
-              </div>
+            <div>
+              <WulingLogo className="h-5 w-auto object-contain mb-1" />
+              <span className="font-semibold text-xs text-slate-800 block leading-none">
+                Aktivasi Biodata Karyawan Baru
+              </span>
+              <span className="text-[11px] text-slate-500 block mt-0.5">
+                {currentUser?.email}
+              </span>
             </div>
             <button
               onClick={handleLogout}
@@ -486,18 +482,11 @@ export default function EmployeePage({ currentUser, handleLogout, showToast }) {
     <div className="min-h-screen bg-stone-50 text-slate-800 flex flex-col">
       <header className="sticky top-0 z-30 bg-white border-b border-slate-200">
         <div className="max-w-5xl mx-auto px-5 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-9 rounded-lg bg-red-50 border border-red-100 flex items-center justify-center shrink-0">
-              <WulingLogo className="w-7 h-4" />
-            </div>
-            <div>
-              <span className="font-bold text-sm text-slate-900 block leading-none">
-                Portal Karyawan Wuling
-              </span>
-              <span className="text-[11px] text-slate-500">
-                NIP: {employeeData.nip} • {employeeData.department}
-              </span>
-            </div>
+          <div>
+            <WulingLogo className="h-5 w-auto object-contain mb-1" />
+            <span className="text-[11px] text-slate-500 block">
+              Portal Karyawan • NIP: {employeeData.nip} • {employeeData.department}
+            </span>
           </div>
 
           <nav className="flex items-center gap-1.5 bg-stone-100 p-1 rounded-xl border border-slate-200/70">

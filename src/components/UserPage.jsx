@@ -329,19 +329,12 @@ export default function UserPage({
         <div className="max-w-6xl mx-auto px-5 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-4">
           <div
             onClick={() => switchTab("beranda")}
-            className="flex items-center gap-3 cursor-pointer"
+            className="cursor-pointer"
           >
-            <div className="w-10 h-9 rounded-lg bg-red-50 border border-red-100 flex items-center justify-center shrink-0">
-              <WulingLogo className="w-7 h-4" />
-            </div>
-            <div>
-              <span className="font-bold text-sm text-slate-900 block leading-none">
-                Wuling Motors
-              </span>
-              <span className="text-[11px] text-slate-500">
-                Showroom Resmi Jakarta Timur
-              </span>
-            </div>
+            <WulingLogo className="h-5 w-auto object-contain" />
+            <span className="text-[11px] text-slate-500 block mt-1">
+              Showroom Resmi Jakarta Timur
+            </span>
           </div>
 
           <nav className="flex flex-wrap items-center gap-1 bg-stone-100 p-1 rounded-xl border border-slate-200/70">

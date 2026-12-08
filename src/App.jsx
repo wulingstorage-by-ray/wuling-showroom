@@ -582,9 +582,7 @@ export default function App() {
           >
             ← Kembali ke Welcome
           </button>
-          <div className="w-10 h-9 rounded-lg bg-red-50 border border-red-100 flex items-center justify-center shrink-0">
-            <WulingLogo className="w-7 h-4" />
-          </div>
+          <WulingLogo className="h-5 sm:h-6 w-auto object-contain shrink-0" />
         </div>
 
         <div>
