@@ -7,7 +7,7 @@
   }
   100% {
     opacity: 1;
-    transform: translateY(0);
+    transform: none;
   }
 }
 
@@ -27,7 +27,7 @@
   }
   100% {
     opacity: 1;
-    transform: scale(1) translateY(0);
+    transform: none;
   }
 }
 
@@ -41,15 +41,15 @@
 }
 
 .animate-enter {
-  animation: wulingFadeSlideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: wulingFadeSlideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1) backwards;
 }
 
 .animate-fade {
-  animation: wulingFadeIn 0.28s ease-out both;
+  animation: wulingFadeIn 0.25s ease-out backwards;
 }
 
 .animate-modal {
-  animation: wulingModalIn 0.26s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: wulingModalIn 0.26s cubic-bezier(0.16, 1, 0.3, 1) backwards;
 }
 
 .animate-delay-100 {

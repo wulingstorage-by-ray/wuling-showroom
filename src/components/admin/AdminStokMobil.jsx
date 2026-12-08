@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Plus, Trash2, Eye, Edit3, Save, X } from "lucide-react";
 import { formatRupiah } from "../../lib/supabaseClient";
+import ModalPortal from "../ModalPortal";
 
 export default function AdminStokMobil({
   cars,
@@ -315,8 +316,8 @@ export default function AdminStokMobil({
 
       {/* MODAL DETAIL & EDIT STOK MOBIL */}
       {selectedCarModal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto border border-slate-200 shadow-xl">
+        <ModalPortal onClose={() => setSelectedCarModal(null)}>
+          <div className="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto border border-slate-200 shadow-xl animate-modal">
             <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between sticky top-0 bg-white z-10">
               <div>
                 <span className="text-[11px] font-bold text-red-600 uppercase">
@@ -614,7 +615,7 @@ export default function AdminStokMobil({
               )}
             </div>
           </div>
-        </div>
+        </ModalPortal>
       )}
     </>
   );

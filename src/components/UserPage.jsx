@@ -32,6 +32,7 @@ import {
 } from "../lib/supabaseClient";
 import { INITIAL_SPAREPARTS } from "./admin/adminData";
 import WulingLogo from "./WulingLogo";
+import ModalPortal from "./ModalPortal";
 import {
   DashboardCardsSkeleton,
   NotificationListSkeleton,
@@ -1722,8 +1723,8 @@ export default function UserPage({
 
       {/* MODAL INTERAKTIF MOBIL */}
       {selectedCar && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 animate-fade">
-          <div className="bg-white rounded-2xl max-w-lg w-full overflow-hidden border border-slate-200 shadow-xl animate-modal">
+        <ModalPortal onClose={() => setSelectedCar(null)}>
+          <div className="bg-white rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto border border-slate-200 shadow-xl animate-modal">
             <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
               <div>
                 <span className="text-[11px] font-semibold text-red-600 block">
@@ -1988,13 +1989,13 @@ export default function UserPage({
               )}
             </div>
           </div>
-        </div>
+        </ModalPortal>
       )}
 
       {/* MODAL DETAIL SPAREPART */}
       {selectedPart && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 animate-fade">
-          <div className="bg-white rounded-2xl max-w-md w-full overflow-hidden border border-slate-200 shadow-xl animate-modal">
+        <ModalPortal onClose={() => setSelectedPart(null)}>
+          <div className="bg-white rounded-2xl max-w-md w-full max-h-[90vh] overflow-y-auto border border-slate-200 shadow-xl animate-modal">
             <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
               <div>
                 <span className="font-mono text-[11px] font-bold text-red-600 block">
@@ -2058,7 +2059,7 @@ export default function UserPage({
               </button>
             </div>
           </div>
-        </div>
+        </ModalPortal>
       )}
     </div>
   );

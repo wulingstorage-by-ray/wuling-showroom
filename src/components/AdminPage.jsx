@@ -17,6 +17,7 @@ import AdminStokMobil from "./admin/AdminStokMobil";
 import AdminStokSparepart from "./admin/AdminStokSparepart";
 import AdminNotifikasi from "./admin/AdminNotifikasi";
 import AdminLaporan from "./admin/AdminLaporan";
+import ModalPortal from "./ModalPortal";
 import {
   DashboardCardsSkeleton,
   NotificationListSkeleton,
@@ -779,7 +780,13 @@ export default function AdminPage({
 
       {/* Modal Konfirmasi Terpusat untuk Semua Aksi Admin */}
       {confirmState && (
-        <div className="fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-xs flex items-center justify-center p-4 animate-fade">
+        <ModalPortal
+          zClass="z-[100]"
+          disableBackdropClose={isConfirmLoading}
+          onClose={() => {
+            if (!isConfirmLoading) setConfirmState(null);
+          }}
+        >
           <div className="bg-white rounded-2xl max-w-md w-full border border-slate-200 shadow-2xl overflow-hidden animate-modal">
             <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
               <div className="flex items-center gap-2.5">
@@ -842,7 +849,7 @@ export default function AdminPage({
               </div>
             </div>
           </div>
-        </div>
+        </ModalPortal>
       )}
     </div>
   );

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import {
   CheckCircle2,
   AlertCircle,
@@ -19,6 +20,7 @@ import DashboardPage from "./components/DashboardPage";
 import AdminPage from "./components/AdminPage";
 import UserPage from "./components/UserPage";
 import WulingLogo from "./components/WulingLogo";
+import ModalPortal from "./components/ModalPortal";
 import { AppBootSkeleton } from "./components/Skeletons";
 
 export default function App() {
@@ -696,20 +698,22 @@ export default function App() {
 
   return (
     <div className="font-sans antialiased selection:bg-red-600 selection:text-white">
-      {toast && (
-        <div
-          className={`fixed bottom-5 right-5 z-50 px-4 py-3 rounded-xl shadow-lg text-xs font-semibold flex items-center gap-2 text-white animate-enter ${
-            toast.type === "error" ? "bg-red-600" : "bg-slate-900"
-          }`}
-        >
-          {toast.type === "error" ? (
-            <AlertCircle className="w-4 h-4 text-red-100 shrink-0" />
-          ) : (
-            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-          )}
-          <span>{toast.message}</span>
-        </div>
-      )}
+      {toast &&
+        createPortal(
+          <div
+            className={`fixed bottom-5 right-5 z-[120] px-4 py-3 rounded-xl shadow-lg text-xs font-semibold flex items-center gap-2 text-white animate-enter print:hidden ${
+              toast.type === "error" ? "bg-red-600" : "bg-slate-900"
+            }`}
+          >
+            {toast.type === "error" ? (
+              <AlertCircle className="w-4 h-4 text-red-100 shrink-0" />
+            ) : (
+              <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+            )}
+            <span>{toast.message}</span>
+          </div>,
+          document.body,
+        )}
 
       <div key={activePage} className="animate-enter">
         {activePage === "welcome" && (
@@ -757,7 +761,10 @@ export default function App() {
       </div>
 
       {isPrivacyModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 animate-fade">
+        <ModalPortal
+          zClass="z-[100]"
+          onClose={() => setIsPrivacyModalOpen(false)}
+        >
           <div className="bg-white rounded-2xl max-w-lg w-full max-h-[85vh] overflow-y-auto border border-slate-200 shadow-xl animate-modal">
             <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between sticky top-0 bg-white">
               <div className="flex items-center gap-2">
@@ -836,7 +843,7 @@ export default function App() {
               </button>
             </div>
           </div>
-        </div>
+        </ModalPortal>
       )}
     </div>
   );
