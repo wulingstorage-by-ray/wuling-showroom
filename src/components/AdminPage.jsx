@@ -57,6 +57,7 @@ export default function AdminPage({
     confirmLabel = "Ya, Lanjutkan",
     cancelLabel = "Batal",
     tone = "danger",
+    closeBeforeRun = false,
     onConfirm,
   }) => {
     setConfirmState({
@@ -65,15 +66,25 @@ export default function AdminPage({
       confirmLabel,
       cancelLabel,
       tone,
+      closeBeforeRun,
       onConfirm,
     });
   };
 
   const executeConfirm = async () => {
     if (!confirmState?.onConfirm || isConfirmLoading) return;
+    const action = confirmState.onConfirm;
+    const shouldCloseBeforeRun = Boolean(confirmState.closeBeforeRun);
+    if (shouldCloseBeforeRun) {
+      setConfirmState(null);
+      setTimeout(() => {
+        action();
+      }, 90);
+      return;
+    }
     setIsConfirmLoading(true);
     try {
-      await confirmState.onConfirm();
+      await action();
     } finally {
       setIsConfirmLoading(false);
       setConfirmState(null);
@@ -594,7 +605,7 @@ export default function AdminPage({
   };
 
   return (
-    <div className="min-h-screen flex bg-stone-50 text-slate-800">
+    <div className="min-h-screen flex bg-stone-50 text-slate-800 print:block print:bg-white print:min-h-0">
       <AdminSidebar
         adminTab={adminTab}
         switchAdminTab={switchAdminTab}
@@ -693,7 +704,7 @@ export default function AdminPage({
 
         <main
           key={adminTab}
-          className="flex-1 max-w-6xl w-full mx-auto px-5 sm:px-8 py-8 space-y-8 animate-enter"
+          className="flex-1 max-w-6xl w-full mx-auto px-5 sm:px-8 py-8 space-y-8 animate-enter print:p-0 print:max-w-none print:space-y-0"
         >
           {isLoadingAdmin ? (
             adminTab === "notifikasi" ? (

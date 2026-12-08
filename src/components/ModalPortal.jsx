@@ -36,6 +36,7 @@ export default function ModalPortal({
 
   const content = (
     <div
+      data-modal-portal="true"
       className={`fixed inset-0 ${zClass} ${backdropClass} backdrop-blur-xs overflow-y-auto p-4 flex items-center justify-center animate-fade print:hidden`}
       onClick={(e) => {
         if (

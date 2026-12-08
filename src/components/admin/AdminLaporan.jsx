@@ -202,28 +202,116 @@ export default function AdminLaporan({
   const periodLabel = `${startDate ? formatDateDash(startDate) : "Semua tanggal"} sampai ${endDate ? formatDateDash(endDate) : "Sekarang"}`;
   const printedAtLabel = formatDateTimeDash();
 
-  const escapeCsvCell = (val) => {
-    const str = String(val ?? "");
-    if (str.includes(",") || str.includes('"') || str.includes("\n")) {
-      return `"${str.replace(/"/g, '""')}"`;
-    }
-    return str;
-  };
+  const handleDownloadExcel = async () => {
+    try {
+      const mod = await import("exceljs");
+      const ExcelJS = mod.default || mod;
+      const workbook = new ExcelJS.Workbook();
+      workbook.creator = "Administrator Wuling";
+      workbook.created = new Date();
 
-  const handleDownloadCsv = () => {
-    const rows = [
-      ["WULING MOTORS", "", "", "", "", "", "", ""],
-      ["LAPORAN PERSEDIAAN DAN TRANSAKSI GUDANG", "", "", "", "", "", "", ""],
-      [`Periode: ${periodLabel}`, "", "", "", "", "", "", ""],
-      [`Dicetak pada: ${printedAtLabel}`, "", "", "", "", "", "", ""],
-      ["RINGKASAN LAPORAN", "", "", "", "", "", "", ""],
-      ["Total Jenis Barang", totalJenisBarang, "", "", "", "", "", ""],
-      ["Total Stok Saat Ini", totalStokSaatIni, "", "", "", "", "", ""],
-      ["Total Transaksi", totalTransaksi, "", "", "", "", "", ""],
-      ["Total Barang Masuk", totalBarangMasuk, "", "", "", "", "", ""],
-      ["Total Barang Keluar", totalBarangKeluar, "", "", "", "", "", ""],
-      ["DATA PERSEDIAAN BARANG", "", "", "", "", "", "", ""],
-      [
+      const sheet = workbook.addWorksheet("Laporan Gudang", {
+        pageSetup: { paperSize: 9, orientation: "landscape" },
+      });
+
+      sheet.columns = [
+        { width: 14 },
+        { width: 16 },
+        { width: 34 },
+        { width: 24 },
+        { width: 12 },
+        { width: 12 },
+        { width: 28 },
+        { width: 36 },
+      ];
+
+      const thinBorder = {
+        top: { style: "thin", color: { argb: "FFE2E8F0" } },
+        left: { style: "thin", color: { argb: "FFE2E8F0" } },
+        bottom: { style: "thin", color: { argb: "FFE2E8F0" } },
+        right: { style: "thin", color: { argb: "FFE2E8F0" } },
+      };
+
+      const addMergedCenter = (rowIdx, text, fontSpec, bottomRed = false) => {
+        const row = sheet.getRow(rowIdx);
+        row.getCell(1).value = text;
+        sheet.mergeCells(rowIdx, 1, rowIdx, 8);
+        row.getCell(1).font = fontSpec;
+        row.getCell(1).alignment = { horizontal: "center", vertical: "middle" };
+        if (bottomRed) {
+          for (let c = 1; c <= 8; c += 1) {
+            row.getCell(c).border = {
+              bottom: { style: "medium", color: { argb: "FFDC2626" } },
+            };
+          }
+        }
+      };
+
+      addMergedCenter(1, "WULING MOTORS", { bold: true, size: 16, color: { argb: "FF0F172A" } });
+      addMergedCenter(2, "LAPORAN PERSEDIAAN DAN TRANSAKSI GUDANG", {
+        bold: true,
+        size: 11,
+        color: { argb: "FF334155" },
+      });
+      addMergedCenter(3, `Periode: ${periodLabel}`, { size: 10, color: { argb: "FF64748B" } });
+      addMergedCenter(
+        4,
+        `Dicetak pada: ${printedAtLabel}`,
+        { size: 10, color: { argb: "FF64748B" } },
+        true,
+      );
+
+      // Ringkasan Laporan
+      let rIdx = 6;
+      const sumTitle = sheet.getRow(rIdx);
+      sumTitle.getCell(1).value = "RINGKASAN LAPORAN";
+      sheet.mergeCells(rIdx, 1, rIdx, 8);
+      sumTitle.getCell(1).font = { bold: true, size: 10, color: { argb: "FF0F172A" } };
+      sumTitle.getCell(1).fill = {
+        type: "pattern",
+        pattern: "solid",
+        fgColor: { argb: "FFF1F5F9" },
+      };
+      sumTitle.getCell(1).border = {
+        left: { style: "thick", color: { argb: "FFDC2626" } },
+      };
+
+      const summaryPairs = [
+        ["Total Jenis Barang", totalJenisBarang],
+        ["Total Stok Saat Ini", totalStokSaatIni],
+        ["Total Transaksi", totalTransaksi],
+        ["Total Barang Masuk", totalBarangMasuk],
+        ["Total Barang Keluar", totalBarangKeluar],
+      ];
+
+      summaryPairs.forEach(([label, val]) => {
+        rIdx += 1;
+        const row = sheet.getRow(rIdx);
+        row.getCell(1).value = label;
+        sheet.mergeCells(rIdx, 1, rIdx, 2);
+        row.getCell(1).font = { size: 10, color: { argb: "FF475569" } };
+        row.getCell(3).value = val;
+        row.getCell(3).font = { bold: true, size: 10, color: { argb: "FF0F172A" } };
+        row.getCell(3).alignment = { horizontal: "left" };
+      });
+
+      // Data Persediaan Barang Saat Ini
+      rIdx += 2;
+      const invTitle = sheet.getRow(rIdx);
+      invTitle.getCell(1).value = "DATA PERSEDIAAN BARANG SAAT INI";
+      sheet.mergeCells(rIdx, 1, rIdx, 8);
+      invTitle.getCell(1).font = { bold: true, size: 10, color: { argb: "FF0F172A" } };
+      invTitle.getCell(1).fill = {
+        type: "pattern",
+        pattern: "solid",
+        fgColor: { argb: "FFF1F5F9" },
+      };
+      invTitle.getCell(1).border = {
+        left: { style: "thick", color: { argb: "FFDC2626" } },
+      };
+
+      rIdx += 1;
+      const invHeaders = [
         "No",
         "Kode Barang",
         "Nama Barang",
@@ -232,20 +320,81 @@ export default function AdminLaporan({
         "Satuan",
         "Lokasi",
         "Status",
-      ],
-      ...allInventory.map((item, idx) => [
-        idx + 1,
-        item.code,
-        item.name,
-        item.category.toUpperCase(),
-        item.stock,
-        item.unit,
-        item.location,
-        getStockStatus(item.stock),
-      ]),
-      ["RIWAYAT TRANSAKSI GUDANG", "", "", "", "", "", "", ""],
-      [
-        "ID Transaksi",
+      ];
+      const invHeaderRow = sheet.getRow(rIdx);
+      invHeaders.forEach((h, i) => {
+        const cell = invHeaderRow.getCell(i + 1);
+        cell.value = h;
+        cell.font = { bold: true, size: 10, color: { argb: "FFFFFFFF" } };
+        cell.fill = {
+          type: "pattern",
+          pattern: "solid",
+          fgColor: { argb: "FF1E293B" },
+        };
+        cell.alignment = {
+          horizontal: i === 0 || i === 4 || i === 5 || i === 7 ? "center" : "left",
+          vertical: "middle",
+        };
+      });
+
+      allInventory.forEach((item, idx) => {
+        rIdx += 1;
+        const status = getStockStatus(item.stock);
+        const row = sheet.getRow(rIdx);
+        const vals = [
+          idx + 1,
+          item.code,
+          item.name.toUpperCase(),
+          item.category.toUpperCase(),
+          item.stock,
+          item.unit,
+          item.location,
+          status,
+        ];
+        vals.forEach((v, i) => {
+          const cell = row.getCell(i + 1);
+          cell.value = v;
+          cell.border = thinBorder;
+          cell.font = {
+            size: 10,
+            bold: i === 2 || i === 4 || i === 7,
+            color:
+              i === 7
+                ? {
+                    argb:
+                      status === "Tersedia"
+                        ? "FF047857"
+                        : status === "Menipis"
+                          ? "FFD97706"
+                          : "FFDC2626",
+                  }
+                : { argb: "FF0F172A" },
+          };
+          cell.alignment = {
+            horizontal: i === 0 || i === 4 || i === 5 || i === 7 ? "center" : "left",
+            vertical: "middle",
+          };
+        });
+      });
+
+      // Riwayat Transaksi Gudang
+      rIdx += 2;
+      const trxTitle = sheet.getRow(rIdx);
+      trxTitle.getCell(1).value = "RIWAYAT TRANSAKSI GUDANG";
+      sheet.mergeCells(rIdx, 1, rIdx, 8);
+      trxTitle.getCell(1).font = { bold: true, size: 10, color: { argb: "FF0F172A" } };
+      trxTitle.getCell(1).fill = {
+        type: "pattern",
+        pattern: "solid",
+        fgColor: { argb: "FFF1F5F9" },
+      };
+      trxTitle.getCell(1).border = {
+        left: { style: "thick", color: { argb: "FFDC2626" } },
+      };
+
+      rIdx += 1;
+      const trxHeaders = [
+        "No",
         "Tanggal",
         "Kode Barang",
         "Nama Barang",
@@ -253,30 +402,77 @@ export default function AdminLaporan({
         "Jumlah",
         "Admin",
         "Keterangan",
-      ],
-      ...filteredTransactions.map((t) => [
-        t.id,
-        formatDateDash(t.created_at),
-        t.item_code || "-",
-        t.item_name,
-        t.transaction_type,
-        t.quantity,
-        "Administrator Wuling",
-        t.note || "-",
-      ]),
-    ];
+      ];
+      const trxHeaderRow = sheet.getRow(rIdx);
+      trxHeaders.forEach((h, i) => {
+        const cell = trxHeaderRow.getCell(i + 1);
+        cell.value = h;
+        cell.font = { bold: true, size: 10, color: { argb: "FFFFFFFF" } };
+        cell.fill = {
+          type: "pattern",
+          pattern: "solid",
+          fgColor: { argb: "FF1E293B" },
+        };
+        cell.alignment = {
+          horizontal: i === 0 || i === 4 || i === 5 ? "center" : "left",
+          vertical: "middle",
+        };
+      });
 
-    const csvBody =
-      "\uFEFF" + rows.map((r) => r.map(escapeCsvCell).join(",")).join("\n");
-    const blob = new Blob([csvBody], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.setAttribute("href", url);
-    link.setAttribute("download", "Laporan_Gudang_Wuling_2026.csv");
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+      filteredTransactions.forEach((t, idx) => {
+        rIdx += 1;
+        const isMasuk = t.transaction_type === "Masuk";
+        const row = sheet.getRow(rIdx);
+        const vals = [
+          idx + 1,
+          formatDateDash(t.created_at),
+          t.item_code || "-",
+          String(t.item_name || "-").toUpperCase(),
+          String(t.transaction_type || "-").toUpperCase(),
+          Number(t.quantity || 0),
+          "Administrator Wuling",
+          t.note || "-",
+        ];
+        vals.forEach((v, i) => {
+          const cell = row.getCell(i + 1);
+          cell.value = v;
+          cell.border = thinBorder;
+          cell.font = {
+            size: 10,
+            bold: i === 3 || i === 4 || i === 5,
+            color:
+              i === 4
+                ? { argb: isMasuk ? "FF047857" : "FFDC2626" }
+                : { argb: "FF0F172A" },
+          };
+          cell.alignment = {
+            horizontal: i === 0 || i === 4 || i === 5 ? "center" : "left",
+            vertical: "middle",
+          };
+        });
+      });
+
+      const buffer = await workbook.xlsx.writeBuffer();
+      const blob = new Blob([buffer], {
+        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.setAttribute("href", url);
+      link.setAttribute("download", "Laporan_Gudang_Wuling_2026.xlsx");
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      if (showToast) {
+        showToast("File Excel (.xlsx) berhasil diunduh!");
+      }
+    } catch (err) {
+      console.error("Gagal export Excel:", err);
+      if (showToast) {
+        showToast("Gagal membuat file Excel.", "error");
+      }
+    }
   };
 
   return (
@@ -477,6 +673,7 @@ export default function AdminLaporan({
                     "Apakah Anda yakin ingin membuka dialog cetak / ekspor PDF Laporan Gudang?",
                   confirmLabel: "Ya, Cetak",
                   tone: "primary",
+                  closeBeforeRun: true,
                   onConfirm: () => handlePrintOrPdf(),
                 });
               } else {
@@ -499,6 +696,7 @@ export default function AdminLaporan({
                     "Apakah Anda yakin ingin mengunduh / mencetak versi PDF Laporan Gudang?",
                   confirmLabel: "Ya, Download PDF",
                   tone: "primary",
+                  closeBeforeRun: true,
                   onConfirm: () => handlePrintOrPdf(),
                 });
               } else {
@@ -516,21 +714,21 @@ export default function AdminLaporan({
             onClick={() => {
               if (requestConfirm) {
                 requestConfirm({
-                  title: "Download Excel (CSV) Laporan?",
+                  title: "Download Excel (.xlsx) Laporan?",
                   message:
-                    "Apakah Anda yakin ingin mengunduh file Excel (CSV) rekap Laporan Gudang?",
-                  confirmLabel: "Ya, Download CSV",
+                    "Apakah Anda yakin ingin mengunduh file Excel (.xlsx) rekap Laporan Gudang?",
+                  confirmLabel: "Ya, Download Excel",
                   tone: "primary",
-                  onConfirm: () => handleDownloadCsv(),
+                  onConfirm: () => handleDownloadExcel(),
                 });
               } else {
-                handleDownloadCsv();
+                handleDownloadExcel();
               }
             }}
             className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition"
           >
             <FileSpreadsheet className="w-3.5 h-3.5" />
-            <span>Download Excel (CSV)</span>
+            <span>Download Excel (.xlsx)</span>
           </button>
         </div>
       </div>
@@ -918,100 +1116,103 @@ export default function AdminLaporan({
     </div>
 
     {/* TEMPLATE CETAK / DOWNLOAD PDF RESMI (WULING MOTORS) */}
-    <div className="hidden print:block text-slate-900 font-sans text-[11px] bg-white">
-      <div className="text-center space-y-0.5 pb-3 border-b-2 border-red-600">
-        <h1 className="text-xl font-extrabold tracking-widest text-slate-900">
+    <div className="hidden print:block text-slate-900 font-sans text-[10px] bg-white p-0 m-0">
+      <div className="text-center space-y-0.5 pb-2.5 border-b-2 border-red-600">
+        <h1 className="text-lg font-extrabold tracking-widest text-slate-900">
           WULING MOTORS
         </h1>
-        <p className="text-xs font-bold tracking-wide text-slate-700">
+        <p className="text-[11px] font-bold tracking-wide text-slate-700">
           LAPORAN PERSEDIAAN DAN TRANSAKSI GUDANG
         </p>
-        <p className="text-[10px] text-slate-500">Periode: {periodLabel}</p>
-        <p className="text-[10px] text-slate-500">
+        <p className="text-[9.5px] text-slate-500">Periode: {periodLabel}</p>
+        <p className="text-[9.5px] text-slate-500">
           Dicetak pada: {printedAtLabel}
         </p>
       </div>
 
       {/* 4 Kotak Ringkasan */}
-      <div className="grid grid-cols-4 gap-3 my-4">
-        <div className="border border-slate-200 rounded-lg p-3 text-center bg-stone-50">
-          <span className="text-[10px] text-slate-500 block">
+      <div className="grid grid-cols-4 gap-2.5 my-3">
+        <div className="border border-slate-200 rounded-md p-2 text-center bg-white">
+          <span className="text-[9px] text-slate-500 block">
             Total Jenis Barang
           </span>
-          <strong className="text-lg font-extrabold text-slate-900">
+          <strong className="text-base font-extrabold text-slate-900">
             {totalJenisBarang}
           </strong>
         </div>
-        <div className="border border-slate-200 rounded-lg p-3 text-center bg-stone-50">
-          <span className="text-[10px] text-slate-500 block">
+        <div className="border border-slate-200 rounded-md p-2 text-center bg-white">
+          <span className="text-[9px] text-slate-500 block">
             Total Stok Saat Ini
           </span>
-          <strong className="text-lg font-extrabold text-slate-900">
+          <strong className="text-base font-extrabold text-slate-900">
             {totalStokSaatIni}
           </strong>
         </div>
-        <div className="border border-slate-200 rounded-lg p-3 text-center bg-stone-50">
-          <span className="text-[10px] text-slate-500 block">
+        <div className="border border-slate-200 rounded-md p-2 text-center bg-white">
+          <span className="text-[9px] text-slate-500 block">
             Total Barang Masuk
           </span>
-          <strong className="text-lg font-extrabold text-emerald-700">
+          <strong className="text-base font-extrabold text-emerald-700">
             {totalBarangMasuk}
           </strong>
         </div>
-        <div className="border border-slate-200 rounded-lg p-3 text-center bg-stone-50">
-          <span className="text-[10px] text-slate-500 block">
+        <div className="border border-slate-200 rounded-md p-2 text-center bg-white">
+          <span className="text-[9px] text-slate-500 block">
             Total Barang Keluar
           </span>
-          <strong className="text-lg font-extrabold text-red-600">
+          <strong className="text-base font-extrabold text-red-600">
             {totalBarangKeluar}
           </strong>
         </div>
       </div>
 
       {/* DATA PERSEDIAAN BARANG SAAT INI */}
-      <div className="mt-4 space-y-2">
-        <div className="bg-slate-100 border-l-4 border-red-600 px-3 py-1.5 font-bold text-[11px] uppercase tracking-wide text-slate-900">
+      <div className="mt-3 space-y-1.5">
+        <div className="bg-slate-100 border-l-4 border-red-600 px-2.5 py-1 font-bold text-[10px] uppercase tracking-wide text-slate-900 [break-after:avoid]">
           DATA PERSEDIAAN BARANG SAAT INI
         </div>
-        <table className="w-full border-collapse text-[10px]">
-          <thead>
+        <table className="w-full border-collapse text-[9.5px]">
+          <thead className="[display:table-header-group]">
             <tr className="bg-slate-800 text-white text-left">
-              <th className="p-2 border border-slate-700">No</th>
-              <th className="p-2 border border-slate-700">Kode</th>
-              <th className="p-2 border border-slate-700">Nama Barang</th>
-              <th className="p-2 border border-slate-700">Kategori</th>
-              <th className="p-2 border border-slate-700 text-center">Stok</th>
-              <th className="p-2 border border-slate-700 text-center">Satuan</th>
-              <th className="p-2 border border-slate-700">Lokasi</th>
-              <th className="p-2 border border-slate-700 text-center">Status</th>
+              <th className="p-1.5 border border-slate-700">No</th>
+              <th className="p-1.5 border border-slate-700">Kode</th>
+              <th className="p-1.5 border border-slate-700">Nama Barang</th>
+              <th className="p-1.5 border border-slate-700">Kategori</th>
+              <th className="p-1.5 border border-slate-700 text-center">Stok</th>
+              <th className="p-1.5 border border-slate-700 text-center">Satuan</th>
+              <th className="p-1.5 border border-slate-700">Lokasi</th>
+              <th className="p-1.5 border border-slate-700 text-center">Status</th>
             </tr>
           </thead>
           <tbody>
             {allInventory.map((item, idx) => {
               const status = getStockStatus(item.stock);
               return (
-                <tr key={`print-inv-${item.code}`} className="border-b border-slate-200">
-                  <td className="p-1.5 border border-slate-200">{idx + 1}</td>
-                  <td className="p-1.5 border border-slate-200 font-mono">
+                <tr
+                  key={`print-inv-${item.code}`}
+                  className="border-b border-slate-200 [break-inside:avoid]"
+                >
+                  <td className="p-1 border border-slate-200">{idx + 1}</td>
+                  <td className="p-1 border border-slate-200 font-mono">
                     {item.code}
                   </td>
-                  <td className="p-1.5 border border-slate-200 font-semibold uppercase">
+                  <td className="p-1 border border-slate-200 font-semibold uppercase">
                     {item.name}
                   </td>
-                  <td className="p-1.5 border border-slate-200 uppercase">
+                  <td className="p-1 border border-slate-200 uppercase">
                     {item.category}
                   </td>
-                  <td className="p-1.5 border border-slate-200 text-center font-bold">
+                  <td className="p-1 border border-slate-200 text-center font-bold">
                     {item.stock}
                   </td>
-                  <td className="p-1.5 border border-slate-200 text-center">
+                  <td className="p-1 border border-slate-200 text-center">
                     {item.unit}
                   </td>
-                  <td className="p-1.5 border border-slate-200">
+                  <td className="p-1 border border-slate-200">
                     {item.location}
                   </td>
                   <td
-                    className={`p-1.5 border border-slate-200 text-center font-bold ${
+                    className={`p-1 border border-slate-200 text-center font-bold ${
                       status === "Tersedia"
                         ? "text-emerald-700"
                         : status === "Menipis"
@@ -1028,39 +1229,42 @@ export default function AdminLaporan({
         </table>
       </div>
 
-      {/* RIWAYAT TRANSAKSI GUDANG */}
-      <div className="mt-5 space-y-2">
-        <div className="bg-slate-100 border-l-4 border-red-600 px-3 py-1.5 font-bold text-[11px] uppercase tracking-wide text-slate-900">
+      {/* RIWAYAT TRANSAKSI GUDANG (keep header attached to table!) */}
+      <div className="mt-4 space-y-1.5 [break-inside:avoid-page]">
+        <div className="bg-slate-100 border-l-4 border-red-600 px-2.5 py-1 font-bold text-[10px] uppercase tracking-wide text-slate-900 [break-after:avoid]">
           RIWAYAT TRANSAKSI GUDANG
         </div>
-        <table className="w-full border-collapse text-[10px]">
-          <thead>
+        <table className="w-full border-collapse text-[9.5px]">
+          <thead className="[display:table-header-group]">
             <tr className="bg-slate-800 text-white text-left">
-              <th className="p-2 border border-slate-700">No</th>
-              <th className="p-2 border border-slate-700">Tanggal</th>
-              <th className="p-2 border border-slate-700">Kode Barang</th>
-              <th className="p-2 border border-slate-700">Nama Barang</th>
-              <th className="p-2 border border-slate-700 text-center">Jenis</th>
-              <th className="p-2 border border-slate-700 text-center">Jumlah</th>
-              <th className="p-2 border border-slate-700">Admin</th>
-              <th className="p-2 border border-slate-700">Keterangan</th>
+              <th className="p-1.5 border border-slate-700">No</th>
+              <th className="p-1.5 border border-slate-700">Tanggal</th>
+              <th className="p-1.5 border border-slate-700">Kode Barang</th>
+              <th className="p-1.5 border border-slate-700">Nama Barang</th>
+              <th className="p-1.5 border border-slate-700 text-center">Jenis</th>
+              <th className="p-1.5 border border-slate-700 text-center">Jumlah</th>
+              <th className="p-1.5 border border-slate-700">Admin</th>
+              <th className="p-1.5 border border-slate-700">Keterangan</th>
             </tr>
           </thead>
           <tbody>
             {filteredTransactions.map((trx, idx) => (
-              <tr key={`print-trx-${trx.id}`} className="border-b border-slate-200">
-                <td className="p-1.5 border border-slate-200">{idx + 1}</td>
-                <td className="p-1.5 border border-slate-200">
+              <tr
+                key={`print-trx-${trx.id}`}
+                className="border-b border-slate-200 [break-inside:avoid]"
+              >
+                <td className="p-1 border border-slate-200">{idx + 1}</td>
+                <td className="p-1 border border-slate-200">
                   {formatDateDash(trx.created_at)}
                 </td>
-                <td className="p-1.5 border border-slate-200 font-mono">
+                <td className="p-1 border border-slate-200 font-mono">
                   {trx.item_code || "-"}
                 </td>
-                <td className="p-1.5 border border-slate-200 font-semibold uppercase">
+                <td className="p-1 border border-slate-200 font-semibold uppercase">
                   {trx.item_name}
                 </td>
                 <td
-                  className={`p-1.5 border border-slate-200 text-center font-bold uppercase ${
+                  className={`p-1 border border-slate-200 text-center font-bold uppercase ${
                     trx.transaction_type === "Masuk"
                       ? "text-emerald-700"
                       : "text-red-600"
@@ -1068,13 +1272,13 @@ export default function AdminLaporan({
                 >
                   {trx.transaction_type}
                 </td>
-                <td className="p-1.5 border border-slate-200 text-center font-bold">
+                <td className="p-1 border border-slate-200 text-center font-bold">
                   {trx.quantity}
                 </td>
-                <td className="p-1.5 border border-slate-200">
+                <td className="p-1 border border-slate-200">
                   Administrator Wuling
                 </td>
-                <td className="p-1.5 border border-slate-200">
+                <td className="p-1 border border-slate-200">
                   {trx.note || "-"}
                 </td>
               </tr>
@@ -1083,7 +1287,7 @@ export default function AdminLaporan({
         </table>
       </div>
 
-      <div className="mt-4 pt-2 border-t border-slate-200 text-right text-[9px] text-slate-400">
+      <div className="mt-3 pt-1.5 border-t border-slate-200 text-right text-[9px] text-slate-400">
         Laporan Gudang Wuling | Halaman 1
       </div>
     </div>
