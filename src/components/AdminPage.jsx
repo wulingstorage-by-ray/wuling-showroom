@@ -17,6 +17,7 @@ import AdminStokMobil from "./admin/AdminStokMobil";
 import AdminStokSparepart from "./admin/AdminStokSparepart";
 import AdminNotifikasi from "./admin/AdminNotifikasi";
 import AdminLaporan from "./admin/AdminLaporan";
+import AdminInfoContact from "./admin/AdminInfoContact";
 import ModalPortal from "./ModalPortal";
 import {
   DashboardCardsSkeleton,
@@ -39,9 +40,15 @@ export default function AdminPage({
   onRefreshSharedData,
   stockSyncTick = 0,
   showToast,
+  contacts = [],
+  onAddContact,
+  onUpdateContact,
+  onDeleteContact,
 }) {
   const [adminTab, setAdminTab] = useState("dashboard");
-  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+  const [isSidebarOpen, setIsSidebarOpen] = useState(() =>
+    typeof window !== "undefined" ? window.innerWidth >= 1024 : true,
+  );
   const [spareparts, setSpareparts] = useState(
     isSupabaseConfigured ? [] : INITIAL_SPAREPARTS,
   );
@@ -601,6 +608,7 @@ export default function AdminPage({
     if (adminTab === "stok-mobil") return "Manajemen Stok Mobil";
     if (adminTab === "stok-sparepart") return "Manajemen Stok Sparepart";
     if (adminTab === "laporan") return "Laporan Gudang & Grafik";
+    if (adminTab === "info-contact") return "Info Contact Showroom";
     return "Panel Admin";
   };
 
@@ -619,12 +627,12 @@ export default function AdminPage({
 
       <div className="flex-1 flex flex-col min-w-0">
         {/* NAVBAR ATAS ADMIN */}
-        <header className="sticky top-0 z-20 bg-white/95 backdrop-blur-md border-b border-slate-200 px-5 sm:px-8 py-3.5 print:hidden">
-          <div className="max-w-6xl mx-auto flex items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
+        <header className="sticky top-0 z-20 bg-white/95 backdrop-blur-md border-b border-slate-200 px-3.5 sm:px-8 py-3 sm:py-3.5 print:hidden">
+          <div className="max-w-6xl mx-auto flex items-center justify-between gap-2 sm:gap-4">
+            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
               <button
                 onClick={() => setIsSidebarOpen(!isSidebarOpen)}
-                className="p-2 rounded-lg border border-slate-200 bg-stone-50 hover:bg-slate-100 text-slate-700 transition flex items-center gap-2 text-xs font-medium"
+                className="p-2 rounded-lg border border-slate-200 bg-stone-50 hover:bg-slate-100 text-slate-700 transition flex items-center gap-2 text-xs font-medium shrink-0"
                 title={
                   isSidebarOpen ? "Sembunyikan Sidebar" : "Tampilkan Sidebar"
                 }
@@ -639,23 +647,23 @@ export default function AdminPage({
                 </span>
               </button>
 
-              <div>
-                <h2 className="font-bold text-sm sm:text-base text-slate-900 leading-none">
+              <div className="min-w-0 flex-1">
+                <h2 className="font-bold text-sm sm:text-base text-slate-900 leading-tight truncate">
                   {getPageTitle()}
                 </h2>
-                <span className="text-[11px] text-slate-500">
+                <span className="hidden sm:block text-[11px] text-slate-500 truncate">
                   Panel Pengelolaan Showroom Wuling
                 </span>
               </div>
             </div>
 
             {/* KANAN ATAS: REFRESH + LONCENG NOTIF + ICON PROFIL + NAMA AKUN + LOGOUT */}
-            <div className="flex items-center gap-2.5">
+            <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
               <button
                 type="button"
                 onClick={handleRefreshAdmin}
                 disabled={isLoadingAdmin}
-                className="p-2.5 rounded-xl bg-stone-50 hover:bg-slate-100 border border-slate-200 text-slate-700 transition"
+                className="p-2 sm:p-2.5 rounded-xl bg-stone-50 hover:bg-slate-100 border border-slate-200 text-slate-700 transition"
                 title="Muat ulang data & notifikasi"
               >
                 <RefreshCw
@@ -665,7 +673,7 @@ export default function AdminPage({
 
               <button
                 onClick={() => switchAdminTab("notifikasi")}
-                className="relative p-2.5 rounded-xl bg-stone-50 hover:bg-red-50 border border-slate-200 text-slate-700 hover:text-red-600 transition"
+                className="relative p-2 sm:p-2.5 rounded-xl bg-stone-50 hover:bg-red-50 border border-slate-200 text-slate-700 hover:text-red-600 transition"
                 title="Notifikasi Permintaan Barang"
               >
                 <Bell className="w-4 h-4" />
@@ -676,7 +684,7 @@ export default function AdminPage({
                 )}
               </button>
 
-              <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-stone-50 border border-slate-200">
+              <div className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-stone-50 border border-slate-200">
                 <div className="w-7 h-7 rounded-lg bg-red-600 text-white flex items-center justify-center shrink-0">
                   <UserCircle2 className="w-4 h-4" />
                 </div>
@@ -692,11 +700,11 @@ export default function AdminPage({
 
               <button
                 onClick={confirmLogout}
-                className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-red-600 text-white text-xs font-semibold flex items-center gap-1.5 transition"
+                className="px-2.5 sm:px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-red-600 text-white text-xs font-semibold flex items-center gap-1.5 transition shrink-0"
                 title="Keluar dari akun Admin"
               >
                 <LogOut className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Logout</span>
+                <span>Logout</span>
               </button>
             </div>
           </div>
@@ -780,6 +788,17 @@ export default function AdminPage({
                   spareparts={spareparts}
                   transactions={transactions}
                   onQuickStockTransaction={handleQuickStockTransaction}
+                  requestConfirm={requestConfirm}
+                  showToast={showToast}
+                />
+              )}
+
+              {adminTab === "info-contact" && (
+                <AdminInfoContact
+                  contacts={contacts}
+                  onAddContact={onAddContact}
+                  onUpdateContact={onUpdateContact}
+                  onDeleteContact={onDeleteContact}
                   requestConfirm={requestConfirm}
                   showToast={showToast}
                 />

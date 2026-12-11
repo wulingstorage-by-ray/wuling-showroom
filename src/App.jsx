@@ -15,6 +15,7 @@ import {
   INITIAL_BOOKINGS,
 } from "./lib/supabaseClient";
 import { detectRoleFromEmail } from "./lib/roleUtils";
+import { INITIAL_CONTACTS, normalizeContact } from "./lib/contactsData";
 import WelcomePage from "./components/WelcomePage";
 import DashboardPage from "./components/DashboardPage";
 import AdminPage from "./components/AdminPage";
@@ -27,6 +28,20 @@ export default function App() {
   const [activePage, setActivePage] = useState("welcome");
   const [cars, setCars] = useState(INITIAL_CARS);
   const [bookings, setBookings] = useState(INITIAL_BOOKINGS);
+  const [contacts, setContacts] = useState(() => {
+    try {
+      const saved = localStorage.getItem("wuling_showroom_contacts");
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return parsed.map(normalizeContact);
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return INITIAL_CONTACTS.map(normalizeContact);
+  });
   const [currentUser, setCurrentUser] = useState(null);
   const [isPrivacyModalOpen, setIsPrivacyModalOpen] = useState(false);
   const [isAppLoading, setIsAppLoading] = useState(isSupabaseConfigured);
@@ -85,6 +100,23 @@ export default function App() {
         .order("id", { ascending: false });
       if (!bookingsError && bookingsData) {
         setBookings(bookingsData);
+      }
+
+      const { data: contactsData, error: contactsError } = await supabase
+        .from("showroom_contacts")
+        .select("*")
+        .order("id", { ascending: true });
+      if (!contactsError && Array.isArray(contactsData) && contactsData.length > 0) {
+        const normalized = contactsData.map(normalizeContact);
+        setContacts(normalized);
+        try {
+          localStorage.setItem(
+            "wuling_showroom_contacts",
+            JSON.stringify(normalized),
+          );
+        } catch {
+          // ignore
+        }
       }
     } catch (err) {
       console.error("Supabase fetch error:", err);
@@ -497,6 +529,88 @@ export default function App() {
     showToast("Unit mobil dihapus dari daftar.");
   };
 
+  const persistContactsLocal = (nextContacts) => {
+    try {
+      localStorage.setItem(
+        "wuling_showroom_contacts",
+        JSON.stringify(nextContacts),
+      );
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleAddContact = async (contactForm) => {
+    const payload = {
+      name: contactForm.name,
+      role: contactForm.role,
+      hours: contactForm.hours,
+      phone_display: contactForm.phone_display,
+      wa_number: contactForm.wa_number,
+      photo_url: contactForm.photo_url || "",
+      note: contactForm.note || "",
+      default_message: contactForm.default_message || "",
+    };
+
+    let created = normalizeContact({ id: Date.now(), ...payload });
+
+    if (isSupabaseConfigured) {
+      const { data, error } = await supabase
+        .from("showroom_contacts")
+        .insert([payload])
+        .select()
+        .single();
+      if (!error && data) {
+        created = normalizeContact(data);
+      }
+    }
+
+    const next = [...contacts, created];
+    setContacts(next);
+    persistContactsLocal(next);
+    showToast(`Contact "${created.name}" berhasil ditambahkan!`);
+    return true;
+  };
+
+  const handleUpdateContact = async (contactForm) => {
+    const updated = normalizeContact(contactForm);
+
+    if (isSupabaseConfigured && typeof updated.id === "number") {
+      await supabase
+        .from("showroom_contacts")
+        .update({
+          name: updated.name,
+          role: updated.role,
+          hours: updated.hours,
+          phone_display: updated.phone_display,
+          wa_number: updated.wa_number,
+          photo_url: updated.photo_url,
+          note: updated.note,
+          default_message: updated.default_message,
+        })
+        .eq("id", updated.id);
+    }
+
+    const next = contacts.map((c) =>
+      String(c.id) === String(updated.id) ? updated : c,
+    );
+    setContacts(next);
+    persistContactsLocal(next);
+    showToast(`Contact "${updated.name}" berhasil diperbarui!`);
+    return true;
+  };
+
+  const handleDeleteContact = async (id) => {
+    if (isSupabaseConfigured && typeof id === "number") {
+      await supabase.from("showroom_contacts").delete().eq("id", id);
+    }
+
+    const next = contacts.filter((c) => String(c.id) !== String(id));
+    setContacts(next);
+    persistContactsLocal(next);
+    showToast("Contact person berhasil dihapus.");
+  };
+
   const handleUpdateBookingStatus = async (id, newStatus) => {
     if (isSupabaseConfigured) {
       const { error } = await supabase
@@ -778,6 +892,7 @@ export default function App() {
           <UserPage
             cars={cars}
             bookings={bookings}
+            contacts={contacts}
             currentUser={currentUser}
             handleLogout={handleLogout}
             onCreateBooking={handleCreateBooking}
@@ -790,6 +905,10 @@ export default function App() {
             cars={cars}
             setCars={setCars}
             bookings={bookings}
+            contacts={contacts}
+            onAddContact={handleAddContact}
+            onUpdateContact={handleUpdateContact}
+            onDeleteContact={handleDeleteContact}
             currentUser={currentUser}
             handleLogout={handleLogout}
             handleAddCar={handleAddCar}

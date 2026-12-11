@@ -1050,75 +1050,137 @@ export default function AdminLaporan({
       </div>
 
       {/* Grafik Batang Barang Masuk dan Keluar Tahun 2026 */}
-      <div className="bg-white p-6 rounded-2xl border border-slate-200 space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div>
-            <h3 className="font-bold text-base text-slate-900 flex items-center gap-2">
-              <BarChart3 className="w-4 h-4 text-red-600" />
-              <span>Barang Masuk dan Barang Keluar Tahun 2026</span>
-            </h3>
-            <p className="text-xs text-slate-500">
-              Perbandingan volume stok masuk vs keluar per bulan
-            </p>
-          </div>
+      {(() => {
+        const totalVolume = totalBarangMasuk + totalBarangKeluar;
+        const masukPct =
+          totalVolume > 0
+            ? Math.round((totalBarangMasuk / totalVolume) * 100)
+            : 0;
+        const keluarPct =
+          totalVolume > 0 ? Math.max(0, 100 - masukPct) : 0;
 
-          <div className="flex items-center gap-4 text-xs font-semibold">
-            <span className="flex items-center gap-1.5 text-slate-700">
-              <span className="w-3.5 h-2.5 rounded-xs bg-emerald-600 inline-block" />
-              Barang Masuk
-            </span>
-            <span className="flex items-center gap-1.5 text-slate-700">
-              <span className="w-3.5 h-2.5 rounded-xs bg-red-600 inline-block" />
-              Barang Keluar
-            </span>
-          </div>
-        </div>
+        return (
+          <div className="bg-white p-4 sm:p-6 rounded-2xl border border-slate-200 space-y-5 overflow-hidden">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h3 className="font-bold text-base text-slate-900 flex items-center gap-2">
+                  <BarChart3 className="w-4 h-4 text-red-600 shrink-0" />
+                  <span>Barang Masuk dan Barang Keluar Tahun 2026</span>
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Perbandingan volume &amp; persentase stok masuk vs keluar per bulan
+                </p>
+              </div>
 
-        {/* Visual Bar Chart */}
-        <div className="pt-4">
-          <div className="h-56 flex items-end justify-between gap-2 border-b border-slate-200 px-2 pb-1">
-            {monthlyStats.map((m) => {
-              const masukHeight = Math.round((m.masuk / maxChartValue) * 180);
-              const keluarHeight = Math.round((m.keluar / maxChartValue) * 180);
+              <div className="flex flex-wrap items-center gap-3 sm:gap-4 text-xs font-semibold">
+                <span className="flex items-center gap-1.5 text-slate-700">
+                  <span className="w-3.5 h-2.5 rounded-xs bg-emerald-600 inline-block" />
+                  Barang Masuk ({masukPct}%)
+                </span>
+                <span className="flex items-center gap-1.5 text-slate-700">
+                  <span className="w-3.5 h-2.5 rounded-xs bg-red-600 inline-block" />
+                  Barang Keluar ({keluarPct}%)
+                </span>
+              </div>
+            </div>
 
-              return (
-                <div
-                  key={m.label}
-                  className="flex-1 flex flex-col items-center justify-end h-full group"
-                >
-                  <div className="flex items-end gap-1 h-48">
+            {/* Bar Persentase Ringkas */}
+            <div className="space-y-1.5">
+              <div className="h-2.5 w-full rounded-full bg-slate-100 overflow-hidden flex">
+                {totalVolume > 0 ? (
+                  <>
                     <div
-                      title={`Masuk ${m.label}: ${m.masuk}`}
-                      style={{
-                        height: `${Math.max(m.masuk > 0 ? 8 : 2, masukHeight)}px`,
-                      }}
-                      className={`w-3 sm:w-5 rounded-t-sm transition-all ${
-                        m.masuk > 0 ? "bg-emerald-600" : "bg-slate-100"
-                      }`}
+                      style={{ width: `${masukPct}%` }}
+                      className="h-full bg-emerald-600 transition-all"
+                      title={`Masuk ${masukPct}%`}
                     />
                     <div
-                      title={`Keluar ${m.label}: ${m.keluar}`}
-                      style={{
-                        height: `${Math.max(m.keluar > 0 ? 8 : 2, keluarHeight)}px`,
-                      }}
-                      className={`w-3 sm:w-5 rounded-t-sm transition-all ${
-                        m.keluar > 0 ? "bg-red-600" : "bg-slate-100"
-                      }`}
+                      style={{ width: `${keluarPct}%` }}
+                      className="h-full bg-red-600 transition-all"
+                      title={`Keluar ${keluarPct}%`}
                     />
-                  </div>
+                  </>
+                ) : (
+                  <div className="w-full h-full bg-slate-200" />
+                )}
+              </div>
+              <div className="flex items-center justify-between text-[11px] text-slate-500 font-medium">
+                <span>
+                  Masuk: <strong className="text-emerald-700">{totalBarangMasuk}</strong> ({masukPct}%)
+                </span>
+                <span>
+                  Keluar: <strong className="text-red-600">{totalBarangKeluar}</strong> ({keluarPct}%)
+                </span>
+              </div>
+            </div>
+
+            {/* Visual Bar Chart */}
+            <div className="pt-2 overflow-x-auto">
+              <div className="min-w-[300px] w-full">
+                <div className="h-52 sm:h-56 flex items-end justify-between gap-1 sm:gap-2 border-b border-slate-200 px-1 sm:px-2 pb-1">
+                  {monthlyStats.map((m) => {
+                    const masukHeight = Math.round(
+                      (m.masuk / maxChartValue) * 164,
+                    );
+                    const keluarHeight = Math.round(
+                      (m.keluar / maxChartValue) * 164,
+                    );
+
+                    return (
+                      <div
+                        key={m.label}
+                        className="flex-1 min-w-0 flex flex-col items-center justify-end h-full group"
+                      >
+                        <div className="flex items-end justify-center gap-0.5 sm:gap-1 h-48 w-full">
+                          <div className="flex flex-col items-center justify-end h-full">
+                            {m.masuk > 0 && (
+                              <span className="text-[9px] sm:text-[10px] font-bold text-emerald-700 mb-0.5 leading-none">
+                                {m.masuk}
+                              </span>
+                            )}
+                            <div
+                              title={`Masuk ${m.label}: ${m.masuk}`}
+                              style={{
+                                height: `${Math.max(m.masuk > 0 ? 8 : 3, masukHeight)}px`,
+                              }}
+                              className={`w-2 sm:w-4 md:w-5 rounded-t-sm transition-all ${
+                                m.masuk > 0 ? "bg-emerald-600" : "bg-slate-100"
+                              }`}
+                            />
+                          </div>
+                          <div className="flex flex-col items-center justify-end h-full">
+                            {m.keluar > 0 && (
+                              <span className="text-[9px] sm:text-[10px] font-bold text-red-600 mb-0.5 leading-none">
+                                {m.keluar}
+                              </span>
+                            )}
+                            <div
+                              title={`Keluar ${m.label}: ${m.keluar}`}
+                              style={{
+                                height: `${Math.max(m.keluar > 0 ? 8 : 3, keluarHeight)}px`,
+                              }}
+                              className={`w-2 sm:w-4 md:w-5 rounded-t-sm transition-all ${
+                                m.keluar > 0 ? "bg-red-600" : "bg-slate-100"
+                              }`}
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
-              );
-            })}
+                <div className="flex justify-between gap-1 sm:gap-2 px-1 sm:px-2 pt-2 text-[10px] sm:text-[11px] font-medium text-slate-500">
+                  {monthlyStats.map((m) => (
+                    <span key={m.label} className="flex-1 text-center truncate">
+                      {m.label}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </div>
           </div>
-          <div className="flex justify-between px-2 pt-2 text-[11px] font-medium text-slate-500">
-            {monthlyStats.map((m) => (
-              <span key={m.label} className="flex-1 text-center">
-                {m.label}
-              </span>
-            ))}
-          </div>
-        </div>
-      </div>
+        );
+      })()}
 
       {/* Cek Ketersediaan Stok di Gudang (Unit Mobil & Sparepart) */}
       <div className="bg-white p-6 rounded-2xl border border-slate-200 space-y-4">

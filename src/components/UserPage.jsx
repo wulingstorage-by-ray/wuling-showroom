@@ -35,6 +35,7 @@ import {
   formatRupiah,
 } from "../lib/supabaseClient";
 import { INITIAL_SPAREPARTS } from "./admin/adminData";
+import { INITIAL_CONTACTS, normalizeContact } from "../lib/contactsData";
 import WulingLogo from "./WulingLogo";
 import ModalPortal from "./ModalPortal";
 import {
@@ -44,56 +45,11 @@ import {
   TablePanelSkeleton,
 } from "./Skeletons";
 
-const SHOWROOM_WA_CONTACTS = [
-  {
-    id: "sales-ev",
-    name: "Andi Pratama",
-    role: "Senior Sales Executive (Unit EV & Hybrid)",
-    hours: "Senin - Minggu • 08:30 - 17:30 WIB",
-    phoneDisplay: "0812-8800-1122",
-    waNumber: "6281288001122",
-    note: "Konsultasi harga OTR, promo EV, simulasi kredit & inden unit terbaru.",
-    defaultMessage:
-      "Halo Mas Andi (Sales Wuling Kramat Jati), saya ingin konsultasi unit mobil & promo terbaru.",
-  },
-  {
-    id: "sales-testdrive",
-    name: "Sinta Dewi",
-    role: "Customer Relations & Test Drive Advisor",
-    hours: "Senin - Sabtu • 09:00 - 17:00 WIB",
-    phoneDisplay: "0813-9900-3344",
-    waNumber: "6281399003344",
-    note: "Penjadwalan Test Drive di showroom maupun kunjungan ke rumah/kantor.",
-    defaultMessage:
-      "Halo Mbak Sinta, saya ingin menjadwalkan sesi Test Drive unit Wuling.",
-  },
-  {
-    id: "sparepart-gudang",
-    name: "Raka Wijaya",
-    role: "PIC Gudang & Suku Cadang Resmi",
-    hours: "Senin - Sabtu • 08:30 - 16:30 WIB",
-    phoneDisplay: "0857-7700-5566",
-    waNumber: "6285777005566",
-    note: "Cek ketersediaan sparepart, home charger 7kW, oli & estimasi pemesanan.",
-    defaultMessage:
-      "Halo Mas Raka (Gudang Sparepart Wuling), saya ingin menanyakan ketersediaan suku cadang.",
-  },
-  {
-    id: "service-bengkel",
-    name: "Dimas Putra",
-    role: "Service Advisor & Emergency 24 Jam",
-    hours: "Setiap Hari • Layanan Darurat 24 Jam",
-    phoneDisplay: "0821-6600-7788",
-    waNumber: "6282166007788",
-    note: "Booking servis berkala, pengecekan baterai EV & bantuan darurat jalan raya.",
-    defaultMessage:
-      "Halo Mas Dimas (Servis Wuling Kramat Jati), saya ingin konsultasi layanan servis kendaraan.",
-  },
-];
 
 export default function UserPage({
   cars,
   bookings,
+  contacts = INITIAL_CONTACTS,
   currentUser,
   handleLogout,
   onCreateBooking,
@@ -561,11 +517,11 @@ export default function UserPage({
               <button
                 type="button"
                 onClick={handleLogout}
-                className="min-h-[40px] px-3 py-2 rounded-xl bg-slate-900 active:bg-red-700 hover:bg-red-600 text-white text-xs font-semibold flex items-center gap-1.5 transition"
+                className="min-h-[40px] px-2.5 sm:px-3 py-2 rounded-xl bg-slate-900 active:bg-red-700 hover:bg-red-600 text-white text-xs font-semibold flex items-center gap-1.5 transition shrink-0"
                 title="Logout"
               >
                 <LogOut className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Logout</span>
+                <span>Logout</span>
               </button>
             </div>
           </div>
@@ -1085,7 +1041,7 @@ export default function UserPage({
                         {car.description}
                       </p>
 
-                      <div className="grid grid-cols-3 gap-2 pt-2">
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2">
                         <div className="p-2.5 rounded-xl bg-stone-50 border border-slate-100">
                           <span className="text-[10px] text-slate-400 block">
                             Performa / Jarak
@@ -2212,74 +2168,97 @@ export default function UserPage({
             </div>
 
             <div className="grid md:grid-cols-2 gap-5">
-              {SHOWROOM_WA_CONTACTS.map((c) => (
-                <div
-                  key={c.id}
-                  className="bg-white p-6 rounded-2xl border border-slate-200 hover:border-emerald-300 transition space-y-4 flex flex-col justify-between"
-                >
-                  <div className="space-y-2">
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <span className="text-[11px] font-bold uppercase tracking-wide text-red-600 block">
-                          {c.role}
-                        </span>
-                        <h3 className="text-base font-bold text-slate-900 mt-0.5">
-                          {c.name}
-                        </h3>
+              {(contacts && contacts.length > 0
+                ? contacts
+                : INITIAL_CONTACTS
+              ).map((rawContact) => {
+                const c = normalizeContact(rawContact);
+                return (
+                  <div
+                    key={c.id}
+                    className="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200 hover:border-emerald-300 transition space-y-4 flex flex-col justify-between"
+                  >
+                    <div className="space-y-3">
+                      <div className="flex items-start gap-3.5">
+                        {c.photo_url ? (
+                          <img
+                            src={c.photo_url}
+                            alt={`Foto ${c.name}`}
+                            className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl object-cover border border-slate-200 bg-stone-100 shadow-xs shrink-0"
+                          />
+                        ) : (
+                          <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-red-50 border border-red-100 text-red-600 flex items-center justify-center shrink-0">
+                            <UserCircle2 className="w-9 h-9" />
+                          </div>
+                        )}
+
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <span className="text-[11px] font-bold uppercase tracking-wide text-red-600 block leading-snug">
+                            {c.role}
+                          </span>
+                          <h3 className="text-base font-bold text-slate-900 leading-tight">
+                            {c.name}
+                          </h3>
+                          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-stone-100 text-slate-700 font-mono text-xs font-semibold">
+                            <Phone className="w-3 h-3 text-emerald-600 shrink-0" />
+                            <span>{c.phone_display}</span>
+                          </div>
+                        </div>
                       </div>
-                      <span className="px-2.5 py-1 rounded-lg bg-stone-100 text-slate-700 font-mono text-xs font-semibold shrink-0">
-                        {c.phoneDisplay}
-                      </span>
+
+                      {c.note && (
+                        <p className="text-xs text-slate-600 leading-relaxed">
+                          {c.note}
+                        </p>
+                      )}
+                      <p className="text-[11px] text-slate-400 flex items-center gap-1">
+                        <Clock className="w-3.5 h-3.5 shrink-0" />
+                        <span>{c.hours}</span>
+                      </p>
                     </div>
 
-                    <p className="text-xs text-slate-600 leading-relaxed">
-                      {c.note}
-                    </p>
-                    <p className="text-[11px] text-slate-400 flex items-center gap-1">
-                      <Clock className="w-3.5 h-3.5" />
-                      <span>{c.hours}</span>
-                    </p>
+                    <div className="flex items-center gap-2 pt-2 border-t border-slate-100">
+                      <a
+                        href={`https://wa.me/${c.wa_number}?text=${encodeURIComponent(c.default_message)}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="flex-1 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center justify-center gap-2 transition"
+                      >
+                        <MessageCircle className="w-4 h-4" />
+                        <span>Chat WhatsApp</span>
+                      </a>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            await navigator.clipboard.writeText(
+                              c.phone_display,
+                            );
+                            setCopiedPhoneId(c.id);
+                            setTimeout(() => setCopiedPhoneId(null), 2000);
+                            showToast(`Nomor ${c.name} disalin ke clipboard!`);
+                          } catch {
+                            showToast("Gagal menyalin nomor.", "error");
+                          }
+                        }}
+                        className="px-3.5 py-2.5 rounded-xl border border-slate-300 hover:bg-stone-50 text-slate-700 text-xs font-semibold inline-flex items-center gap-1.5 transition shrink-0"
+                      >
+                        {copiedPhoneId === c.id ? (
+                          <>
+                            <Check className="w-3.5 h-3.5 text-emerald-600" />
+                            <span>Disalin</span>
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="w-3.5 h-3.5" />
+                            <span>Salin No</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
                   </div>
-
-                  <div className="flex items-center gap-2 pt-2 border-t border-slate-100">
-                    <a
-                      href={`https://wa.me/${c.waNumber}?text=${encodeURIComponent(c.defaultMessage)}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="flex-1 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center justify-center gap-2 transition"
-                    >
-                      <MessageCircle className="w-4 h-4" />
-                      <span>Chat WhatsApp</span>
-                    </a>
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        try {
-                          await navigator.clipboard.writeText(c.phoneDisplay);
-                          setCopiedPhoneId(c.id);
-                          setTimeout(() => setCopiedPhoneId(null), 2000);
-                          showToast(`Nomor ${c.name} disalin ke clipboard!`);
-                        } catch {
-                          showToast("Gagal menyalin nomor.", "error");
-                        }
-                      }}
-                      className="px-3.5 py-2.5 rounded-xl border border-slate-300 hover:bg-stone-50 text-slate-700 text-xs font-semibold inline-flex items-center gap-1.5 transition"
-                    >
-                      {copiedPhoneId === c.id ? (
-                        <>
-                          <Check className="w-3.5 h-3.5 text-emerald-600" />
-                          <span>Disalin</span>
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="w-3.5 h-3.5" />
-                          <span>Salin No</span>
-                        </>
-                      )}
-                    </button>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </section>
         )}

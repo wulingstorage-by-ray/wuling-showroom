@@ -314,86 +314,171 @@ export default function AdminStokMobil({
                   Belum ada unit mobil pada jenis ini.
                 </p>
               ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs">
-                    <thead className="bg-stone-50 text-slate-500 border-b border-slate-200">
-                      <tr>
-                        <th className="p-3">Model Mobil</th>
-                        <th className="p-3">Spesifikasi</th>
-                        <th className="p-3">Harga OTR</th>
-                        <th className="p-3">Atur Stok</th>
-                        <th className="p-3 text-right">Aksi</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {categoryCars.map((car) => (
-                        <tr key={car.id}>
-                          <td className="p-3">
-                            <div className="flex items-center gap-3">
-                              <img
-                                src={car.image}
-                                alt={car.name}
-                                className="w-12 h-8 rounded-md object-cover bg-stone-100"
-                              />
-                              <div>
-                                <span className="font-semibold text-slate-900 block">
-                                  {car.name}
-                                </span>
-                                <span className="text-[11px] text-slate-400">
-                                  {car.badge}
-                                </span>
-                              </div>
-                            </div>
-                          </td>
-                          <td className="p-3 text-slate-600">
-                            {car.range_or_engine} • {car.seats}
-                          </td>
-                          <td className="p-3 font-semibold text-red-600">
-                            {formatRupiah(car.price)}
-                          </td>
-                          <td className="p-3">
-                            <div className="inline-flex items-center gap-2 bg-stone-50 border border-slate-200 rounded-lg px-2 py-1">
-                              <button
-                                onClick={() => onUpdateCarStock(car.id, -1)}
-                                className="w-5 h-5 rounded bg-white border border-slate-200 hover:bg-slate-100 font-bold text-slate-700"
-                              >
-                                -
-                              </button>
-                              <span className="font-bold text-slate-900 min-w-[40px] text-center">
-                                {car.stock} Unit
+                <>
+                  {/* Tampilan Kartu Mobile (< md) agar nama & spesifikasi tidak bertabrakan */}
+                  <div className="md:hidden space-y-3">
+                    {categoryCars.map((car) => (
+                      <div
+                        key={car.id}
+                        className="p-4 rounded-xl bg-stone-50 border border-slate-200 space-y-3"
+                      >
+                        <div className="flex items-start gap-3">
+                          <img
+                            src={car.image}
+                            alt={car.name}
+                            className="w-20 h-14 rounded-lg object-cover bg-stone-200 shrink-0"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <span className="font-bold text-sm text-slate-900 block leading-snug">
+                              {car.name}
+                            </span>
+                            {car.badge && (
+                              <span className="inline-block mt-0.5 text-[11px] font-medium text-slate-500">
+                                {car.badge}
                               </span>
-                              <button
-                                onClick={() => onUpdateCarStock(car.id, 1)}
-                                className="w-5 h-5 rounded bg-white border border-slate-200 hover:bg-slate-100 font-bold text-slate-700"
-                              >
-                                +
-                              </button>
-                            </div>
-                          </td>
-                          <td className="p-3 text-right">
-                            <div className="inline-flex items-center gap-1.5">
-                              <button
-                                onClick={() => openCarDetail(car)}
-                                className="px-2.5 py-1.5 rounded-lg bg-stone-100 hover:bg-slate-200 text-slate-700 font-semibold inline-flex items-center gap-1 transition"
-                                title="Lihat Detail & Edit Mobil"
-                              >
-                                <Eye className="w-3.5 h-3.5 text-red-600" />
-                                <span>Detail</span>
-                              </button>
-                              <button
-                                onClick={() => handleDeleteCar(car.id)}
-                                className="p-1.5 rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-600 transition"
-                                title="Hapus Mobil"
-                              >
-                                <Trash2 className="w-4 h-4" />
-                              </button>
-                            </div>
-                          </td>
+                            )}
+                            <p className="text-[11px] text-slate-600 mt-1">
+                              {car.range_or_engine} • {car.seats}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-200/70">
+                          <div>
+                            <span className="text-[10px] text-slate-400 block">
+                              Harga OTR
+                            </span>
+                            <span className="text-xs font-bold text-red-600">
+                              {formatRupiah(car.price)}
+                            </span>
+                          </div>
+
+                          <div className="inline-flex items-center gap-2 bg-white border border-slate-200 rounded-lg px-2 py-1">
+                            <button
+                              type="button"
+                              onClick={() => onUpdateCarStock(car.id, -1)}
+                              className="w-6 h-6 rounded bg-stone-50 border border-slate-200 hover:bg-slate-100 font-bold text-slate-700"
+                            >
+                              -
+                            </button>
+                            <span className="text-xs font-bold text-slate-900 min-w-[48px] text-center">
+                              {car.stock} Unit
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => onUpdateCarStock(car.id, 1)}
+                              className="w-6 h-6 rounded bg-stone-50 border border-slate-200 hover:bg-slate-100 font-bold text-slate-700"
+                            >
+                              +
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => openCarDetail(car)}
+                            className="flex-1 py-2 px-3 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition"
+                          >
+                            <Eye className="w-3.5 h-3.5 text-red-600" />
+                            <span>Detail & Edit</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteCar(car.id)}
+                            className="py-2 px-3 rounded-lg bg-white border border-slate-200 text-slate-500 hover:bg-red-50 hover:text-red-600 hover:border-red-200 text-xs font-semibold inline-flex items-center justify-center gap-1 transition"
+                            title="Hapus Mobil"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>Hapus</span>
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Tampilan Tabel Desktop (>= md) */}
+                  <div className="hidden md:block overflow-x-auto">
+                    <table className="w-full min-w-[700px] text-left text-xs">
+                      <thead className="bg-stone-50 text-slate-500 border-b border-slate-200">
+                        <tr>
+                          <th className="p-3">Model Mobil</th>
+                          <th className="p-3">Spesifikasi</th>
+                          <th className="p-3">Harga OTR</th>
+                          <th className="p-3">Atur Stok</th>
+                          <th className="p-3 text-right">Aksi</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {categoryCars.map((car) => (
+                          <tr key={car.id}>
+                            <td className="p-3">
+                              <div className="flex items-center gap-3 min-w-[190px]">
+                                <img
+                                  src={car.image}
+                                  alt={car.name}
+                                  className="w-12 h-8 rounded-md object-cover bg-stone-100 shrink-0"
+                                />
+                                <div className="min-w-0">
+                                  <span className="font-semibold text-slate-900 block">
+                                    {car.name}
+                                  </span>
+                                  <span className="text-[11px] text-slate-400">
+                                    {car.badge}
+                                  </span>
+                                </div>
+                              </div>
+                            </td>
+                            <td className="p-3 text-slate-600">
+                              {car.range_or_engine} • {car.seats}
+                            </td>
+                            <td className="p-3 font-semibold text-red-600 whitespace-nowrap">
+                              {formatRupiah(car.price)}
+                            </td>
+                            <td className="p-3">
+                              <div className="inline-flex items-center gap-2 bg-stone-50 border border-slate-200 rounded-lg px-2 py-1">
+                                <button
+                                  onClick={() => onUpdateCarStock(car.id, -1)}
+                                  className="w-5 h-5 rounded bg-white border border-slate-200 hover:bg-slate-100 font-bold text-slate-700"
+                                >
+                                  -
+                                </button>
+                                <span className="font-bold text-slate-900 min-w-[40px] text-center">
+                                  {car.stock} Unit
+                                </span>
+                                <button
+                                  onClick={() => onUpdateCarStock(car.id, 1)}
+                                  className="w-5 h-5 rounded bg-white border border-slate-200 hover:bg-slate-100 font-bold text-slate-700"
+                                >
+                                  +
+                                </button>
+                              </div>
+                            </td>
+                            <td className="p-3 text-right">
+                              <div className="inline-flex items-center gap-1.5">
+                                <button
+                                  onClick={() => openCarDetail(car)}
+                                  className="px-2.5 py-1.5 rounded-lg bg-stone-100 hover:bg-slate-200 text-slate-700 font-semibold inline-flex items-center gap-1 transition"
+                                  title="Lihat Detail & Edit Mobil"
+                                >
+                                  <Eye className="w-3.5 h-3.5 text-red-600" />
+                                  <span>Detail</span>
+                                </button>
+                                <button
+                                  onClick={() => handleDeleteCar(car.id)}
+                                  className="p-1.5 rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-600 transition"
+                                  title="Hapus Mobil"
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
               )}
             </div>
           );

@@ -233,7 +233,7 @@ export default function AdminDashboard({
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
+            <table className="w-full min-w-[560px] text-left text-xs">
               <thead className="bg-stone-50 text-slate-500 border-b border-slate-200">
                 <tr>
                   <th className="p-3">Customer</th>
@@ -306,37 +306,33 @@ export default function AdminDashboard({
       </div>
 
       {/* Pengajuan Test Drive Pelanggan */}
-      <div className="bg-white p-6 rounded-2xl border border-slate-200 space-y-4">
+      <div className="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200 space-y-4">
         <h3 className="font-bold text-base text-slate-900">
           Pengajuan Test Drive Pelanggan
         </h3>
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-stone-50 text-slate-500 border-b border-slate-200">
-              <tr>
-                <th className="p-3">Pelanggan</th>
-                <th className="p-3">Unit Mobil</th>
-                <th className="p-3">Jadwal</th>
-                <th className="p-3">Status</th>
-                <th className="p-3 text-right">Aksi</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
+
+        {bookings.length === 0 ? (
+          <div className="p-6 rounded-xl bg-stone-50 border border-dashed border-slate-200 text-center text-xs text-slate-500">
+            Belum ada pengajuan Test Drive dari pelanggan.
+          </div>
+        ) : (
+          <>
+            {/* Tampilan Kartu Mobile (< md) agar kolom pelanggan tidak terpotong & tombol Setujui/Tolak rapi */}
+            <div className="md:hidden space-y-3">
               {bookings.map((b) => (
-                <tr key={b.id}>
-                  <td className="p-3">
-                    <div className="font-semibold text-slate-900">
-                      {b.customer_name}
+                <div
+                  key={b.id}
+                  className="p-4 rounded-xl bg-stone-50 border border-slate-200 space-y-3 text-xs"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="font-bold text-sm text-slate-900 truncate">
+                        {b.customer_name}
+                      </div>
+                      <div className="text-slate-500">{b.phone}</div>
                     </div>
-                    <div className="text-slate-500">{b.phone}</div>
-                  </td>
-                  <td className="p-3 font-medium">{b.car_name}</td>
-                  <td className="p-3">
-                    {b.booking_date} ({b.booking_time})
-                  </td>
-                  <td className="p-3">
                     <span
-                      className={`px-2.5 py-1 rounded-full font-semibold ${
+                      className={`px-2.5 py-1 rounded-full font-semibold shrink-0 ${
                         b.status === "Confirmed"
                           ? "bg-emerald-50 text-emerald-700"
                           : b.status === "Rejected"
@@ -346,30 +342,108 @@ export default function AdminDashboard({
                     >
                       {b.status}
                     </span>
-                  </td>
-                  <td className="p-3 text-right space-x-2">
+                  </div>
+
+                  <div className="space-y-1 pt-2 border-t border-slate-200/70">
+                    <div className="font-semibold text-slate-800">
+                      {b.car_name}
+                    </div>
+                    <div className="text-slate-500">
+                      Jadwal: {b.booking_date} ({b.booking_time})
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2 pt-1">
                     <button
+                      type="button"
                       onClick={() =>
                         handleUpdateBookingStatus(b.id, "Confirmed")
                       }
-                      className="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold"
+                      className="py-2 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold transition text-center"
                     >
                       Setujui
                     </button>
                     <button
+                      type="button"
                       onClick={() =>
                         handleUpdateBookingStatus(b.id, "Rejected")
                       }
-                      className="px-3 py-1 rounded-lg bg-stone-100 hover:bg-red-50 hover:text-red-600 text-slate-600 font-semibold"
+                      className="py-2 px-3 rounded-lg bg-white border border-slate-200 hover:bg-red-50 hover:text-red-600 hover:border-red-200 text-slate-700 font-semibold transition text-center"
                     >
                       Tolak
                     </button>
-                  </td>
-                </tr>
+                  </div>
+                </div>
               ))}
-            </tbody>
-          </table>
-        </div>
+            </div>
+
+            {/* Tampilan Tabel Desktop (>= md) */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full min-w-[640px] text-left text-xs">
+                <thead className="bg-stone-50 text-slate-500 border-b border-slate-200">
+                  <tr>
+                    <th className="p-3">Pelanggan</th>
+                    <th className="p-3">Unit Mobil</th>
+                    <th className="p-3">Jadwal</th>
+                    <th className="p-3">Status</th>
+                    <th className="p-3 text-right">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {bookings.map((b) => (
+                    <tr key={b.id}>
+                      <td className="p-3">
+                        <div className="font-semibold text-slate-900">
+                          {b.customer_name}
+                        </div>
+                        <div className="text-slate-500">{b.phone}</div>
+                      </td>
+                      <td className="p-3 font-medium">{b.car_name}</td>
+                      <td className="p-3 whitespace-nowrap">
+                        {b.booking_date} ({b.booking_time})
+                      </td>
+                      <td className="p-3">
+                        <span
+                          className={`px-2.5 py-1 rounded-full font-semibold ${
+                            b.status === "Confirmed"
+                              ? "bg-emerald-50 text-emerald-700"
+                              : b.status === "Rejected"
+                                ? "bg-red-50 text-red-700"
+                                : "bg-amber-50 text-amber-700"
+                          }`}
+                        >
+                          {b.status}
+                        </span>
+                      </td>
+                      <td className="p-3 text-right">
+                        <div className="inline-flex items-center justify-end gap-2">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleUpdateBookingStatus(b.id, "Confirmed")
+                            }
+                            className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold transition"
+                          >
+                            Setujui
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleUpdateBookingStatus(b.id, "Rejected")
+                            }
+                            className="px-3 py-1.5 rounded-lg bg-stone-100 hover:bg-red-50 hover:text-red-600 text-slate-600 font-semibold transition"
+                          >
+                            Tolak
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
       </div>
     </>
   );

@@ -6,6 +6,7 @@ import {
   Wrench,
   Bell,
   FileBarChart2,
+  Phone,
   LogOut,
   ChevronDown,
   ChevronRight,
@@ -169,6 +170,19 @@ export default function AdminSidebar({
               >
                 <FileBarChart2 className="w-4 h-4 shrink-0" />
                 <span>Laporan Gudang</span>
+              </button>
+
+              {/* Info Contact */}
+              <button
+                onClick={() => switchAdminTab("info-contact")}
+                className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition ${
+                  adminTab === "info-contact"
+                    ? "bg-red-50 text-red-600"
+                    : "text-slate-600 hover:bg-stone-100 hover:text-slate-900"
+                }`}
+              >
+                <Phone className="w-4 h-4 shrink-0" />
+                <span>Info Contact</span>
               </button>
             </nav>
           </div>
