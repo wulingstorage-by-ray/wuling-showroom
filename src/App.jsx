@@ -409,7 +409,7 @@ export default function App() {
     e?.preventDefault?.();
     if (!newCarForm.name || !newCarForm.price) {
       showToast("Nama mobil dan harga wajib diisi!", "error");
-      return;
+      return false;
     }
 
     const carToAdd = {
@@ -443,7 +443,7 @@ export default function App() {
 
       if (error) {
         showToast("Gagal menambahkan mobil: " + error.message, "error");
-        return;
+        return false;
       }
       if (data && data.length > 0) {
         carToAdd.id = data[0].id;
@@ -479,6 +479,7 @@ export default function App() {
       description: "",
     });
     showToast("Unit mobil baru berhasil ditambahkan ke showroom!");
+    return true;
   };
 
   const handleUpdateCarStock = async (id, delta) => {

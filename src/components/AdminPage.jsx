@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useCallback } from "react";
 import {
-  PanelLeftClose,
   PanelLeftOpen,
   UserCircle2,
   LogOut,
@@ -18,7 +17,16 @@ import AdminStokSparepart from "./admin/AdminStokSparepart";
 import AdminNotifikasi from "./admin/AdminNotifikasi";
 import AdminLaporan from "./admin/AdminLaporan";
 import AdminInfoContact from "./admin/AdminInfoContact";
+import AdminUpdateBrosur from "./admin/AdminUpdateBrosur";
 import ModalPortal from "./ModalPortal";
+import {
+  BROCHURE_DOWNLOADS_EVENT,
+  BROCHURE_DOWNLOADS_STORAGE_KEY,
+  fetchBrochureDownloads,
+  loadBrochureDownloads,
+  markAllBrochureDownloadsRead,
+  markBrochureDownloadRead,
+} from "../lib/brochureConfig";
 import {
   DashboardCardsSkeleton,
   NotificationListSkeleton,
@@ -53,6 +61,9 @@ export default function AdminPage({
     isSupabaseConfigured ? [] : INITIAL_SPAREPARTS,
   );
   const [requests, setRequests] = useState([]);
+  const [brochureDownloads, setBrochureDownloads] = useState(() =>
+    loadBrochureDownloads(),
+  );
   const [transactions, setTransactions] = useState([]);
   const [isLoadingAdmin, setIsLoadingAdmin] = useState(isSupabaseConfigured);
   const [confirmState, setConfirmState] = useState(null);
@@ -102,18 +113,20 @@ export default function AdminPage({
     if (!isSupabaseConfigured) return;
     if (showSkeleton) setIsLoadingAdmin(true);
     try {
-      const [partsRes, reqRes, trxRes] = await Promise.all([
+      const [partsRes, reqRes, trxRes, dlList] = await Promise.all([
         supabase.from("spareparts").select("*").order("id", { ascending: false }),
         supabase.from("item_requests").select("*").order("id", { ascending: false }),
         supabase
           .from("stock_transactions")
           .select("*")
           .order("id", { ascending: false }),
+        fetchBrochureDownloads(),
       ]);
 
       if (partsRes.data) setSpareparts(partsRes.data);
       if (reqRes.data) setRequests(reqRes.data);
       if (trxRes.data) setTransactions(trxRes.data);
+      if (dlList) setBrochureDownloads(dlList);
     } catch (err) {
       console.error("Gagal mengambil data admin:", err);
     } finally {
@@ -161,12 +174,48 @@ export default function AdminPage({
           }
         },
       )
+      .on(
+        "postgres_changes",
+        { event: "INSERT", schema: "public", table: "brochure_downloads" },
+        (payload) => {
+          const dl = payload.new;
+          if (!dl) return;
+          setBrochureDownloads((prev) =>
+            prev.some((d) => String(d.id) === String(dl.id))
+              ? prev
+              : [dl, ...prev],
+          );
+          if (showToast) {
+            showToast(
+              `Notifikasi Brosur: ${dl.customer_name} mengunduh E-Brosur ${dl.car_name}!`,
+            );
+          }
+        },
+      )
       .subscribe();
 
     return () => {
       supabase.removeChannel(channel);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Sync lokal / lintas tab untuk notifikasi download brosur user
+  useEffect(() => {
+    const syncLocalDownloads = () => {
+      setBrochureDownloads(loadBrochureDownloads());
+    };
+    const handleStorage = (e) => {
+      if (e.key === BROCHURE_DOWNLOADS_STORAGE_KEY) {
+        syncLocalDownloads();
+      }
+    };
+    window.addEventListener(BROCHURE_DOWNLOADS_EVENT, syncLocalDownloads);
+    window.addEventListener("storage", handleStorage);
+    return () => {
+      window.removeEventListener(BROCHURE_DOWNLOADS_EVENT, syncLocalDownloads);
+      window.removeEventListener("storage", handleStorage);
+    };
   }, []);
 
   const appendTransaction = (trx) => {
@@ -470,7 +519,9 @@ export default function AdminPage({
     (sum, p) => sum + Number(p.stock || 0),
     0,
   );
-  const unreadNotifCount = requests.filter((r) => !r.admin_read).length;
+  const unreadNotifCount =
+    requests.filter((r) => !r.admin_read).length +
+    brochureDownloads.filter((d) => !d.admin_read).length;
   const pendingRequestsCount = requests.filter(
     (r) => r.status === "Pending",
   ).length;
@@ -480,6 +531,9 @@ export default function AdminPage({
 
   const switchAdminTab = (tab) => {
     setAdminTab(tab);
+    if (tab === "notifikasi") {
+      setBrochureDownloads(loadBrochureDownloads());
+    }
     if (tab === "notifikasi" || tab === "laporan" || tab === "stok-sparepart") {
       fetchAdminTables({ showSkeleton: true });
     }
@@ -490,14 +544,21 @@ export default function AdminPage({
 
   const handleRefreshAdmin = async () => {
     await fetchAdminTables({ showSkeleton: true });
+    const latestDownloads = await fetchBrochureDownloads();
+    setBrochureDownloads(latestDownloads);
     if (onRefreshSharedData) await onRefreshSharedData();
     showToast("Data Admin & notifikasi berhasil diperbarui!");
+  };
+
+  const handleMarkBrochureRead = async (downloadId) => {
+    const updated = await markBrochureDownloadRead(downloadId);
+    setBrochureDownloads(updated);
   };
 
   const confirmMarkAllAdminRead = () => {
     requestConfirm({
       title: "Tandai Semua Notifikasi Dibaca?",
-      message: `Apakah Anda yakin menandai seluruh ${unreadNotifCount} notifikasi permintaan barang sudah dibaca?`,
+      message: `Apakah Anda yakin menandai seluruh ${unreadNotifCount} notifikasi (pengajuan & download brosur) sudah dibaca?`,
       confirmLabel: "Ya, Tandai Semua",
       tone: "primary",
       onConfirm: async () => {
@@ -508,6 +569,8 @@ export default function AdminPage({
             .eq("admin_read", false);
         }
         setRequests((prev) => prev.map((r) => ({ ...r, admin_read: true })));
+        const updatedDl = await markAllBrochureDownloadsRead();
+        setBrochureDownloads(updatedDl);
         showToast("Semua notifikasi ditandai sudah dibaca.");
       },
     });
@@ -564,7 +627,7 @@ export default function AdminPage({
     });
   };
 
-  const confirmAddCar = (e) => {
+  const confirmAddCar = (e, onSuccess) => {
     e?.preventDefault?.();
     if (!newCarForm.name || !newCarForm.price) {
       showToast("Nama mobil dan harga wajib diisi!", "error");
@@ -575,7 +638,10 @@ export default function AdminPage({
       message: `Apakah Anda yakin ingin menambahkan "${newCarForm.name}" (${newCarForm.category}, stok ${Number(newCarForm.stock || 0)}) ke database showroom?`,
       confirmLabel: "Ya, Tambah Mobil",
       tone: "primary",
-      onConfirm: () => handleAddCar(),
+      onConfirm: async () => {
+        const ok = await handleAddCar();
+        if (ok !== false && onSuccess) onSuccess();
+      },
     });
   };
 
@@ -609,6 +675,7 @@ export default function AdminPage({
     if (adminTab === "stok-sparepart") return "Manajemen Stok Sparepart";
     if (adminTab === "laporan") return "Laporan Gudang & Grafik";
     if (adminTab === "info-contact") return "Info Contact Showroom";
+    if (adminTab === "update-brosur") return "Update E-Brosur & Form User";
     return "Panel Admin";
   };
 
@@ -630,22 +697,17 @@ export default function AdminPage({
         <header className="sticky top-0 z-20 bg-white/95 backdrop-blur-md border-b border-slate-200 px-3.5 sm:px-8 py-3 sm:py-3.5 print:hidden">
           <div className="max-w-6xl mx-auto flex items-center justify-between gap-2 sm:gap-4">
             <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
-              <button
-                onClick={() => setIsSidebarOpen(!isSidebarOpen)}
-                className="p-2 rounded-lg border border-slate-200 bg-stone-50 hover:bg-slate-100 text-slate-700 transition flex items-center gap-2 text-xs font-medium shrink-0"
-                title={
-                  isSidebarOpen ? "Sembunyikan Sidebar" : "Tampilkan Sidebar"
-                }
-              >
-                {isSidebarOpen ? (
-                  <PanelLeftClose className="w-4 h-4" />
-                ) : (
+              {!isSidebarOpen && (
+                <button
+                  type="button"
+                  onClick={() => setIsSidebarOpen(true)}
+                  className="p-2 rounded-lg border border-slate-200 bg-stone-50 hover:bg-slate-100 text-slate-700 transition flex items-center gap-2 text-xs font-medium shrink-0"
+                  title="Tampilkan Sidebar"
+                >
                   <PanelLeftOpen className="w-4 h-4" />
-                )}
-                <span className="hidden sm:inline">
-                  {isSidebarOpen ? "Tutup Menu" : "Menu"}
-                </span>
-              </button>
+                  <span className="hidden sm:inline">Menu</span>
+                </button>
+              )}
 
               <div className="min-w-0 flex-1">
                 <h2 className="font-bold text-sm sm:text-base text-slate-900 leading-tight truncate">
@@ -747,11 +809,13 @@ export default function AdminPage({
               {adminTab === "notifikasi" && (
                 <AdminNotifikasi
                   requests={requests}
+                  brochureDownloads={brochureDownloads}
                   bookings={bookings}
                   cars={cars}
                   spareparts={spareparts}
                   onReplyRequest={confirmReplyRequest}
                   onMarkAdminRead={confirmMarkAdminRead}
+                  onMarkBrochureRead={handleMarkBrochureRead}
                   onMarkAllAdminRead={confirmMarkAllAdminRead}
                   onUpdateBookingStatus={confirmUpdateBookingStatus}
                 />
@@ -799,6 +863,14 @@ export default function AdminPage({
                   onAddContact={onAddContact}
                   onUpdateContact={onUpdateContact}
                   onDeleteContact={onDeleteContact}
+                  requestConfirm={requestConfirm}
+                  showToast={showToast}
+                />
+              )}
+
+              {adminTab === "update-brosur" && (
+                <AdminUpdateBrosur
+                  cars={cars}
                   requestConfirm={requestConfirm}
                   showToast={showToast}
                 />

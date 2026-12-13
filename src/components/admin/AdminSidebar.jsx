@@ -7,6 +7,7 @@ import {
   Bell,
   FileBarChart2,
   Phone,
+  FileText,
   LogOut,
   ChevronDown,
   ChevronRight,
@@ -183,6 +184,19 @@ export default function AdminSidebar({
               >
                 <Phone className="w-4 h-4 shrink-0" />
                 <span>Info Contact</span>
+              </button>
+
+              {/* Update Brosur */}
+              <button
+                onClick={() => switchAdminTab("update-brosur")}
+                className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition ${
+                  adminTab === "update-brosur"
+                    ? "bg-red-50 text-red-600"
+                    : "text-slate-600 hover:bg-stone-100 hover:text-slate-900"
+                }`}
+              >
+                <FileText className="w-4 h-4 shrink-0" />
+                <span>Update Brosur</span>
               </button>
             </nav>
           </div>

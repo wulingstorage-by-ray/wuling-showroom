@@ -5,7 +5,7 @@ import {
   Calculator,
   X,
   Search,
-  Car,
+  PanelLeftOpen,
   Wrench,
   Sparkles,
   ShieldCheck,
@@ -26,6 +26,7 @@ import {
   Printer,
   Boxes,
   MessageCircle,
+  FileDown,
   Copy,
   Check,
 } from "lucide-react";
@@ -36,7 +37,9 @@ import {
 } from "../lib/supabaseClient";
 import { INITIAL_SPAREPARTS } from "./admin/adminData";
 import { INITIAL_CONTACTS, normalizeContact } from "../lib/contactsData";
-import WulingLogo from "./WulingLogo";
+import UserSidebar from "./UserSidebar";
+import UserBrochureSection from "./UserBrochureSection";
+import { getOfficialBrochureAsset } from "../lib/brochureAssets";
 import ModalPortal from "./ModalPortal";
 import {
   DashboardCardsSkeleton,
@@ -57,6 +60,9 @@ export default function UserPage({
   showToast,
 }) {
   const [activeTab, setActiveTab] = useState("beranda");
+  const [isSidebarOpen, setIsSidebarOpen] = useState(() =>
+    typeof window !== "undefined" ? window.innerWidth >= 1024 : true,
+  );
   const [spareparts, setSpareparts] = useState(
     isSupabaseConfigured ? [] : INITIAL_SPAREPARTS,
   );
@@ -87,6 +93,9 @@ export default function UserPage({
   const [stockCheckType, setStockCheckType] = useState("Semua");
   const [stockCheckStatus, setStockCheckStatus] = useState("Semua");
   const [copiedPhoneId, setCopiedPhoneId] = useState(null);
+  const [brochureInitialCar, setBrochureInitialCar] = useState("");
+  const [userNotifSearch, setUserNotifSearch] = useState("");
+  const [userNotifTypeFilter, setUserNotifTypeFilter] = useState("Semua");
 
   // Modal Interaktif Detail Mobil & Simulasi Kredit
   const [selectedCar, setSelectedCar] = useState(null);
@@ -209,6 +218,9 @@ export default function UserPage({
 
   const switchTab = (tab) => {
     setActiveTab(tab);
+    if (typeof window !== "undefined" && window.innerWidth < 1024) {
+      setIsSidebarOpen(false);
+    }
     if (
       tab === "mobil" ||
       tab === "sparepart" ||
@@ -254,6 +266,14 @@ export default function UserPage({
       return;
     }
 
+    const totalOrderPrice = Number(selectedOrderItem.price || 0) * qty;
+    const isCarCredit =
+      orderForm.item_type === "Mobil" &&
+      orderForm.payment_method === "Kredit / Leasing";
+    const effectivePaymentMethod = isCarCredit
+      ? `Kredit (DP ${creditConfig.dpPercent}% • ${creditConfig.tenorMonths} Bln • ${formatRupiah(calculateMonthlyInstallment(totalOrderPrice))}/bln)`
+      : orderForm.payment_method;
+
     let savedReq = {
       id: Date.now(),
       created_at: new Date().toISOString(),
@@ -268,8 +288,8 @@ export default function UserPage({
       item_name: selectedOrderItem.name,
       quantity: qty,
       unit_price: Number(selectedOrderItem.price || 0),
-      total_price: Number(selectedOrderItem.price || 0) * qty,
-      payment_method: orderForm.payment_method,
+      total_price: totalOrderPrice,
+      payment_method: effectivePaymentMethod,
       customer_note: orderForm.customer_note,
       status: "Pending",
       admin_reply: "",
@@ -282,7 +302,7 @@ export default function UserPage({
         p_item_type: orderForm.item_type,
         p_item_id: Number(selectedOrderItem.id),
         p_quantity: qty,
-        p_payment_method: orderForm.payment_method,
+        p_payment_method: effectivePaymentMethod,
         p_customer_note: orderForm.customer_note || "",
         p_customer_name: currentUser?.name || "",
       });
@@ -465,30 +485,67 @@ export default function UserPage({
     0,
   );
 
-  return (
-    <div className="min-h-screen bg-stone-50 text-slate-800 flex flex-col">
-      {/* NAVBAR UTAMA CUSTOMER */}
-      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200 print:hidden">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-3 space-y-2.5 xl:space-y-0 xl:flex xl:items-center xl:justify-between xl:gap-4">
-          <div className="flex items-center justify-between gap-3">
-            <button
-              type="button"
-              onClick={() => switchTab("beranda")}
-              className="text-left cursor-pointer shrink-0"
-            >
-              <WulingLogo className="h-5 w-auto object-contain" />
-              <span className="text-[11px] text-slate-500 block mt-0.5">
-                Showroom Resmi Jakarta Timur
-              </span>
-            </button>
+  const getPageTitle = () => {
+    if (activeTab === "beranda") return "Beranda Showroom";
+    if (activeTab === "mobil") return "Katalog Produk Mobil";
+    if (activeTab === "sparepart") return "Katalog Sparepart Resmi";
+    if (activeTab === "cek-stok") return "Cek Stok Gudang";
+    if (activeTab === "pengajuan") return "Pengajuan Permintaan Barang";
+    if (activeTab === "test-drive") return "Reservasi Test Drive";
+    if (activeTab === "brosur") return "Download E-Brosur Wuling";
+    if (activeTab === "kontak") return "Kontak WhatsApp CS";
+    if (activeTab === "notifikasi") return "Notifikasi Saya";
+    return "Showroom Wuling";
+  };
 
-            {/* Mobile controls (tampil inline di atas pada layar kecil) */}
-            <div className="flex xl:hidden items-center gap-1.5 shrink-0">
+  return (
+    <div className="min-h-screen flex bg-stone-50 text-slate-800 print:block print:bg-white print:min-h-0">
+      <UserSidebar
+        activeTab={activeTab}
+        switchTab={switchTab}
+        isSidebarOpen={isSidebarOpen}
+        setIsSidebarOpen={setIsSidebarOpen}
+        currentUser={currentUser}
+        unreadRepliesCount={unreadRepliesCount}
+        userBookingsCount={userBookings.length}
+        myRequestsCount={myRequests.length}
+        handleLogout={handleLogout}
+      />
+
+      <div className="flex-1 flex flex-col min-w-0">
+        {/* HEADER ATAS CUSTOMER */}
+        <header className="sticky top-0 z-20 bg-white/95 backdrop-blur-md border-b border-slate-200 px-3.5 sm:px-8 py-3 sm:py-3.5 print:hidden">
+          <div className="max-w-6xl mx-auto flex items-center justify-between gap-2 sm:gap-4">
+            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
+              {!isSidebarOpen && (
+                <button
+                  type="button"
+                  onClick={() => setIsSidebarOpen(true)}
+                  className="p-2 rounded-lg border border-slate-200 bg-stone-50 hover:bg-slate-100 text-slate-700 transition flex items-center gap-2 text-xs font-medium shrink-0"
+                  title="Tampilkan Sidebar"
+                >
+                  <PanelLeftOpen className="w-4 h-4" />
+                  <span className="hidden sm:inline">Menu</span>
+                </button>
+              )}
+
+              <div className="min-w-0 flex-1">
+                <h2 className="font-bold text-sm sm:text-base text-slate-900 leading-tight truncate">
+                  {getPageTitle()}
+                </h2>
+                <span className="hidden sm:block text-[11px] text-slate-500 truncate">
+                  Showroom Resmi Wuling Jakarta Timur
+                </span>
+              </div>
+            </div>
+
+            {/* KANAN ATAS: REFRESH + NOTIFIKASI + PROFIL (DESKTOP) + LOGOUT */}
+            <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
               <button
                 type="button"
                 onClick={handleRefreshUser}
                 disabled={isLoadingUserResources}
-                className="min-w-[40px] min-h-[40px] p-2 rounded-xl bg-stone-50 active:bg-slate-200 hover:bg-slate-100 border border-slate-200 text-slate-700 flex items-center justify-center transition"
+                className="p-2 sm:p-2.5 rounded-xl bg-stone-50 hover:bg-slate-100 border border-slate-200 text-slate-700 transition"
                 title="Muat ulang data & notifikasi"
               >
                 <RefreshCw
@@ -499,10 +556,10 @@ export default function UserPage({
               <button
                 type="button"
                 onClick={() => switchTab("notifikasi")}
-                className={`relative min-w-[40px] min-h-[40px] p-2 rounded-xl border flex items-center justify-center transition ${
+                className={`relative p-2 sm:p-2.5 rounded-xl border transition ${
                   activeTab === "notifikasi"
                     ? "bg-red-50 border-red-200 text-red-600"
-                    : "bg-stone-50 active:bg-red-100 hover:bg-red-50 border-slate-200 text-slate-700 hover:text-red-600"
+                    : "bg-stone-50 hover:bg-red-50 border-slate-200 text-slate-700 hover:text-red-600"
                 }`}
                 title="Notifikasi Balasan Admin"
               >
@@ -514,10 +571,24 @@ export default function UserPage({
                 )}
               </button>
 
+              <div className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-stone-50 border border-slate-200">
+                <div className="w-7 h-7 rounded-lg bg-red-600 text-white flex items-center justify-center shrink-0">
+                  <UserCircle2 className="w-4 h-4" />
+                </div>
+                <div className="text-left leading-tight">
+                  <span className="text-xs font-bold text-slate-900 block">
+                    {currentUser?.name || "Customer"}
+                  </span>
+                  <span className="text-[10px] text-slate-500 block">
+                    {currentUser?.email || "customer@gmail.com"}
+                  </span>
+                </div>
+              </div>
+
               <button
                 type="button"
                 onClick={handleLogout}
-                className="min-h-[40px] px-2.5 sm:px-3 py-2 rounded-xl bg-slate-900 active:bg-red-700 hover:bg-red-600 text-white text-xs font-semibold flex items-center gap-1.5 transition shrink-0"
+                className="px-2.5 sm:px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-red-600 text-white text-xs font-semibold flex items-center gap-1.5 transition shrink-0"
                 title="Logout"
               >
                 <LogOut className="w-3.5 h-3.5" />
@@ -525,162 +596,17 @@ export default function UserPage({
               </button>
             </div>
           </div>
+        </header>
 
-          <nav className="w-full xl:w-auto flex items-center gap-1 bg-stone-100 p-1 rounded-xl border border-slate-200/70 overflow-x-auto no-scrollbar">
-            <button
-              type="button"
-              onClick={() => switchTab("beranda")}
-              className={`shrink-0 whitespace-nowrap min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
-                activeTab === "beranda"
-                  ? "bg-white text-red-600 shadow-xs"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              Beranda
-            </button>
-            <button
-              type="button"
-              onClick={() => switchTab("mobil")}
-              className={`shrink-0 whitespace-nowrap min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition ${
-                activeTab === "mobil"
-                  ? "bg-white text-red-600 shadow-xs"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              <Car className="w-3.5 h-3.5" />
-              <span>Produk Mobil</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => switchTab("sparepart")}
-              className={`shrink-0 whitespace-nowrap min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition ${
-                activeTab === "sparepart"
-                  ? "bg-white text-red-600 shadow-xs"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              <Wrench className="w-3.5 h-3.5" />
-              <span>Sparepart</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => switchTab("cek-stok")}
-              className={`shrink-0 whitespace-nowrap min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition ${
-                activeTab === "cek-stok"
-                  ? "bg-white text-red-600 shadow-xs"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              <Boxes className="w-3.5 h-3.5" />
-              <span>Cek Stok</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => switchTab("pengajuan")}
-              className={`shrink-0 whitespace-nowrap min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition ${
-                activeTab === "pengajuan"
-                  ? "bg-white text-red-600 shadow-xs"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              <ShoppingBag className="w-3.5 h-3.5" />
-              <span>Pengajuan</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => switchTab("test-drive")}
-              className={`shrink-0 whitespace-nowrap min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition ${
-                activeTab === "test-drive"
-                  ? "bg-white text-red-600 shadow-xs"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              <Calendar className="w-3.5 h-3.5" />
-              <span>Test Drive</span>
-              {userBookings.length > 0 && (
-                <span className="px-1.5 py-0.2 rounded-full bg-red-600 text-white text-[10px]">
-                  {userBookings.length}
-                </span>
-              )}
-            </button>
-            <button
-              type="button"
-              onClick={() => switchTab("kontak")}
-              className={`shrink-0 whitespace-nowrap min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition ${
-                activeTab === "kontak"
-                  ? "bg-white text-red-600 shadow-xs"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              <MessageCircle className="w-3.5 h-3.5 text-emerald-600" />
-              <span>Kontak WA</span>
-            </button>
-          </nav>
-
-          {/* Kanan Atas Desktop */}
-          <div className="hidden xl:flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={handleRefreshUser}
-              disabled={isLoadingUserResources}
-              className="p-2.5 rounded-xl bg-stone-50 hover:bg-slate-100 border border-slate-200 text-slate-700 transition"
-              title="Muat ulang data & notifikasi"
-            >
-              <RefreshCw
-                className={`w-4 h-4 ${isLoadingUserResources ? "animate-spin" : ""}`}
-              />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => switchTab("notifikasi")}
-              className={`relative p-2.5 rounded-xl border transition ${
-                activeTab === "notifikasi"
-                  ? "bg-red-50 border-red-200 text-red-600"
-                  : "bg-stone-50 hover:bg-red-50 border-slate-200 text-slate-700 hover:text-red-600"
-              }`}
-              title="Notifikasi Balasan Admin"
-            >
-              <Bell className="w-4 h-4" />
-              {unreadRepliesCount > 0 && (
-                <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-red-600 text-white text-[10px] font-bold flex items-center justify-center">
-                  {unreadRepliesCount}
-                </span>
-              )}
-            </button>
-
-            <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-stone-50 border border-slate-200">
-              <div className="w-7 h-7 rounded-lg bg-red-600 text-white flex items-center justify-center shrink-0">
-                <UserCircle2 className="w-4 h-4" />
-              </div>
-              <div className="text-left leading-tight">
-                <span className="text-xs font-bold text-slate-900 block">
-                  {currentUser?.name || "Customer"}
-                </span>
-                <span className="text-[10px] text-slate-500 block">
-                  {currentUser?.email || "customer@gmail.com"}
-                </span>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={handleLogout}
-              className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-red-600 text-white text-xs font-semibold flex items-center gap-1.5 transition"
-            >
-              <LogOut className="w-3.5 h-3.5" />
-              <span>Logout</span>
-            </button>
-          </div>
-        </div>
-      </header>
-
-      {/* KONTEN UTAMA */}
-      <main
-        key={activeTab}
-        className="flex-1 max-w-6xl w-full mx-auto px-5 sm:px-6 py-8 space-y-10 animate-enter"
-      >
-        {isLoadingUserResources && activeTab !== "beranda" && activeTab !== "kontak" ? (
+        {/* KONTEN UTAMA */}
+        <main
+          key={activeTab}
+          className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-8 py-5 sm:py-8 space-y-6 sm:space-y-8 animate-enter"
+        >
+        {isLoadingUserResources &&
+        activeTab !== "beranda" &&
+        activeTab !== "kontak" &&
+        activeTab !== "brosur" ? (
           activeTab === "notifikasi" ? (
             <NotificationListSkeleton count={3} />
           ) : activeTab === "cek-stok" ? (
@@ -720,22 +646,22 @@ export default function UserPage({
                 </button>
               </div>
             )}
-            <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-900 via-slate-800 to-red-950 text-white p-7 sm:p-10 shadow-md">
-              <div className="relative z-10 grid lg:grid-cols-12 gap-8 items-center">
-                <div className="lg:col-span-7 space-y-5">
-                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-xs font-medium text-red-200">
-                    <Sparkles className="w-3.5 h-3.5 text-red-400" />
+            <section className="relative overflow-hidden rounded-2xl sm:rounded-3xl bg-gradient-to-br from-slate-900 via-slate-800 to-red-950 text-white p-5 sm:p-10 shadow-md">
+              <div className="relative z-10 grid lg:grid-cols-12 gap-6 lg:gap-8 items-center">
+                <div className="lg:col-span-7 space-y-4 sm:space-y-5">
+                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-[11px] sm:text-xs font-medium text-red-200">
+                    <Sparkles className="w-3.5 h-3.5 text-red-400 shrink-0" />
                     <span>Drive For A Better Life • Wuling Indonesia</span>
                   </div>
 
                   <div className="space-y-2">
-                    <h1 className="text-2xl sm:text-4xl font-bold tracking-tight leading-tight">
+                    <h1 className="text-xl sm:text-4xl font-bold tracking-tight leading-tight">
                       Selamat Datang,{" "}
                       <span className="text-red-400">
                         {currentUser?.name || "Pelanggan Wuling"}!
                       </span>
                     </h1>
-                    <p className="text-sm text-slate-300 leading-relaxed max-w-2xl">
+                    <p className="text-xs sm:text-sm text-slate-300 leading-relaxed max-w-2xl">
                       Jelajahi unit mobil Wuling siap kirim di showroom kami,
                       ajukan permintaan pembelian mobil atau suku cadang asli
                       langsung ke Admin, atau jadwalkan sesi Test Drive pribadi
@@ -743,17 +669,17 @@ export default function UserPage({
                     </p>
                   </div>
 
-                  <div className="flex flex-wrap gap-3 pt-1">
+                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 sm:gap-3 pt-1">
                     <button
                       onClick={() => switchTab("mobil")}
-                      className="px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-semibold flex items-center gap-2 transition shadow-sm"
+                      className="px-4 sm:px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-semibold flex items-center justify-center gap-2 transition shadow-sm"
                     >
                       <span>Jelajahi Produk Mobil</span>
                       <ArrowRight className="w-4 h-4" />
                     </button>
                     <button
                       onClick={() => switchTab("pengajuan")}
-                      className="px-5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white text-xs font-semibold flex items-center gap-2 transition"
+                      className="px-4 sm:px-5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white text-xs font-semibold flex items-center justify-center gap-2 transition"
                     >
                       <ShoppingBag className="w-4 h-4 text-red-300" />
                       <span>Ajukan Permintaan Barang</span>
@@ -761,48 +687,48 @@ export default function UserPage({
                   </div>
                 </div>
 
-                <div className="lg:col-span-5 grid grid-cols-2 gap-3.5">
-                  <div className="p-4 rounded-2xl bg-white/10 border border-white/10 backdrop-blur-xs">
-                    <span className="text-[11px] text-slate-300 block">
+                <div className="lg:col-span-5 grid grid-cols-2 gap-2.5 sm:gap-3.5">
+                  <div className="p-3.5 sm:p-4 rounded-2xl bg-white/10 border border-white/10 backdrop-blur-xs">
+                    <span className="text-[10px] sm:text-[11px] text-slate-300 block">
                       Unit Ready Showroom
                     </span>
-                    <span className="text-2xl font-bold text-white mt-1 block">
+                    <span className="text-lg sm:text-2xl font-bold text-white mt-1 block">
                       {totalShowroomUnits} Unit
                     </span>
-                    <span className="text-[11px] text-emerald-300 mt-1 block">
+                    <span className="text-[10px] sm:text-[11px] text-emerald-300 mt-1 block">
                       Siap Test Drive & Kirim
                     </span>
                   </div>
-                  <div className="p-4 rounded-2xl bg-white/10 border border-white/10 backdrop-blur-xs">
-                    <span className="text-[11px] text-slate-300 block">
+                  <div className="p-3.5 sm:p-4 rounded-2xl bg-white/10 border border-white/10 backdrop-blur-xs">
+                    <span className="text-[10px] sm:text-[11px] text-slate-300 block">
                       Varian Model
                     </span>
-                    <span className="text-2xl font-bold text-white mt-1 block">
+                    <span className="text-lg sm:text-2xl font-bold text-white mt-1 block">
                       {cars.length} Model
                     </span>
-                    <span className="text-[11px] text-red-300 mt-1 block">
+                    <span className="text-[10px] sm:text-[11px] text-red-300 mt-1 block">
                       EV, Hybrid SUV & MPV
                     </span>
                   </div>
-                  <div className="p-4 rounded-2xl bg-white/10 border border-white/10 backdrop-blur-xs">
-                    <span className="text-[11px] text-slate-300 block">
+                  <div className="p-3.5 sm:p-4 rounded-2xl bg-white/10 border border-white/10 backdrop-blur-xs">
+                    <span className="text-[10px] sm:text-[11px] text-slate-300 block">
                       Garansi Baterai EV
                     </span>
-                    <span className="text-lg font-bold text-white mt-1 block">
+                    <span className="text-base sm:text-lg font-bold text-white mt-1 block">
                       Lifetime EV
                     </span>
-                    <span className="text-[11px] text-slate-300 mt-1 block">
+                    <span className="text-[10px] sm:text-[11px] text-slate-300 mt-1 block">
                       Syarat & ketentuan berlaku
                     </span>
                   </div>
-                  <div className="p-4 rounded-2xl bg-white/10 border border-white/10 backdrop-blur-xs">
-                    <span className="text-[11px] text-slate-300 block">
+                  <div className="p-3.5 sm:p-4 rounded-2xl bg-white/10 border border-white/10 backdrop-blur-xs">
+                    <span className="text-[10px] sm:text-[11px] text-slate-300 block">
                       Layanan 3S
                     </span>
-                    <span className="text-lg font-bold text-white mt-1 block">
+                    <span className="text-base sm:text-lg font-bold text-white mt-1 block">
                       Sales & Servis
                     </span>
-                    <span className="text-[11px] text-slate-300 mt-1 block">
+                    <span className="text-[10px] sm:text-[11px] text-slate-300 mt-1 block">
                       Sparepart Asli Wuling
                     </span>
                   </div>
@@ -1024,17 +950,17 @@ export default function UserPage({
                       </span>
                     </div>
 
-                    <div className="p-6 space-y-3">
-                      <div className="flex items-center justify-between">
+                    <div className="p-4 sm:p-6 space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="text-xs font-semibold text-red-600 bg-red-50 px-2.5 py-0.5 rounded-md">
                           {car.category}
                         </span>
-                        <span className="text-lg font-bold text-slate-900">
+                        <span className="text-base sm:text-lg font-bold text-slate-900">
                           {formatRupiah(car.price)}
                         </span>
                       </div>
 
-                      <h3 className="text-lg font-bold text-slate-900">
+                      <h3 className="text-base sm:text-lg font-bold text-slate-900">
                         {car.name}
                       </h3>
                       <p className="text-xs text-slate-600 leading-relaxed">
@@ -1070,26 +996,26 @@ export default function UserPage({
                     </div>
                   </div>
 
-                  <div className="p-6 pt-0 grid grid-cols-3 gap-2.5">
+                  <div className="p-4 sm:p-6 pt-0 grid grid-cols-3 gap-2 sm:gap-2.5">
                     <button
                       onClick={() => handleOpenCarModal(car, "detail")}
-                      className="py-2.5 px-3 rounded-xl bg-stone-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold flex items-center justify-center gap-1.5 transition"
+                      className="py-2 sm:py-2.5 px-2 sm:px-3 rounded-xl bg-stone-100 hover:bg-slate-200 text-slate-800 text-[11px] sm:text-xs font-semibold flex items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap transition"
                     >
-                      <Eye className="w-3.5 h-3.5 text-red-600" />
+                      <Eye className="w-3.5 h-3.5 text-red-600 shrink-0" />
                       <span>Detail</span>
                     </button>
                     <button
                       onClick={() => handleOpenCarModal(car, "credit")}
-                      className="py-2.5 px-3 rounded-xl border border-slate-300 hover:bg-stone-50 text-slate-800 text-xs font-semibold flex items-center justify-center gap-1.5 transition"
+                      className="py-2 sm:py-2.5 px-2 sm:px-3 rounded-xl border border-slate-300 hover:bg-stone-50 text-slate-800 text-[11px] sm:text-xs font-semibold flex items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap transition"
                     >
-                      <Calculator className="w-3.5 h-3.5 text-red-600" />
+                      <Calculator className="w-3.5 h-3.5 text-red-600 shrink-0" />
                       <span>Kredit</span>
                     </button>
                     <button
                       onClick={() => handleOpenCarModal(car, "booking")}
-                      className="py-2.5 px-3 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition"
+                      className="py-2 sm:py-2.5 px-2 sm:px-3 rounded-xl bg-red-600 hover:bg-red-700 text-white text-[11px] sm:text-xs font-semibold flex items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap transition"
                     >
-                      <Calendar className="w-3.5 h-3.5" />
+                      <Calendar className="w-3.5 h-3.5 shrink-0" />
                       <span>Test Drive</span>
                     </button>
                   </div>
@@ -1228,13 +1154,18 @@ export default function UserPage({
                   </label>
                   <select
                     value={orderForm.item_type}
-                    onChange={(e) =>
+                    onChange={(e) => {
+                      const nextType = e.target.value;
                       setOrderForm({
                         ...orderForm,
-                        item_type: e.target.value,
+                        item_type: nextType,
                         item_name: "",
-                      })
-                    }
+                        payment_method:
+                          nextType === "Sparepart"
+                            ? "Cash"
+                            : orderForm.payment_method,
+                      });
+                    }}
                     className="w-full px-3.5 py-2.5 rounded-xl bg-stone-50 border border-slate-300 text-xs font-semibold"
                   >
                     <option value="Sparepart">Sparepart / Suku Cadang</option>
@@ -1324,7 +1255,11 @@ export default function UserPage({
                       className="w-full px-3.5 py-2.5 rounded-xl bg-stone-50 border border-slate-300 text-xs font-semibold"
                     >
                       <option value="Cash">Cash / Tunai</option>
-                      <option value="Kredit / Leasing">Kredit / Leasing</option>
+                      {orderForm.item_type === "Mobil" && (
+                        <option value="Kredit / Leasing">
+                          Kredit / Leasing
+                        </option>
+                      )}
                     </select>
                   </div>
                 </div>
@@ -1346,7 +1281,7 @@ export default function UserPage({
                     </div>
                     <div className="flex items-center justify-between pt-1.5 border-t border-slate-200">
                       <span className="font-bold text-slate-800">
-                        Estimasi Total
+                        Estimasi Total OTR
                       </span>
                       <span className="font-bold text-sm text-red-600">
                         {formatRupiah(
@@ -1357,6 +1292,108 @@ export default function UserPage({
                     </div>
                   </div>
                 )}
+
+                {/* Simulasi Hitungan Kredit Mobil (Muncul otomatis saat pilih Mobil + Kredit / Leasing) */}
+                {orderForm.item_type === "Mobil" &&
+                  orderForm.payment_method === "Kredit / Leasing" &&
+                  (!selectedOrderItem ? (
+                    <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800 font-medium">
+                      Pilih unit mobil di atas terlebih dahulu untuk menampilkan
+                      simulasi hitungan kredit.
+                    </div>
+                  ) : (
+                    (() => {
+                      const totalOtr =
+                        Number(selectedOrderItem.price || 0) *
+                        Math.max(1, Number(orderForm.quantity || 1));
+                      const dpValue = (totalOtr * creditConfig.dpPercent) / 100;
+                      const monthlyCicilan =
+                        calculateMonthlyInstallment(totalOtr);
+
+                      return (
+                        <div className="p-4 rounded-xl bg-stone-50 border border-red-200 space-y-3.5">
+                          <div className="flex items-center justify-between border-b border-slate-200 pb-2">
+                            <span className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+                              <Calculator className="w-3.5 h-3.5 text-red-600" />
+                              <span>Simulasi Hitungan Kredit</span>
+                            </span>
+                            <span className="text-[10px] font-semibold text-slate-500">
+                              Bunga Flat 4.5% / thn
+                            </span>
+                          </div>
+
+                          <div className="p-3 rounded-xl bg-white border border-slate-200 flex justify-between items-center text-xs">
+                            <span className="text-slate-500">Harga OTR</span>
+                            <span className="font-bold text-slate-900">
+                              {formatRupiah(totalOtr)}
+                            </span>
+                          </div>
+
+                          <div>
+                            <div className="flex justify-between text-xs font-semibold text-slate-700 mb-1">
+                              <span>
+                                Uang Muka (DP): {creditConfig.dpPercent}%
+                              </span>
+                              <span>{formatRupiah(dpValue)}</span>
+                            </div>
+                            <input
+                              type="range"
+                              min="15"
+                              max="50"
+                              step="5"
+                              value={creditConfig.dpPercent}
+                              onChange={(e) =>
+                                setCreditConfig({
+                                  ...creditConfig,
+                                  dpPercent: Number(e.target.value),
+                                })
+                              }
+                              className="w-full accent-red-600"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                              Tenor Cicilan
+                            </label>
+                            <div className="grid grid-cols-4 gap-2">
+                              {[12, 24, 36, 60].map((tenor) => (
+                                <button
+                                  key={tenor}
+                                  type="button"
+                                  onClick={() =>
+                                    setCreditConfig({
+                                      ...creditConfig,
+                                      tenorMonths: tenor,
+                                    })
+                                  }
+                                  className={`py-2 rounded-lg text-xs font-semibold border transition ${
+                                    creditConfig.tenorMonths === tenor
+                                      ? "bg-red-600 text-white border-red-600"
+                                      : "bg-white border-slate-200 text-slate-600 hover:bg-stone-100"
+                                  }`}
+                                >
+                                  {tenor} Bln
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+
+                          <div className="p-3.5 rounded-xl bg-red-50 border border-red-100 text-center">
+                            <p className="text-xs text-red-700">
+                              Estimasi Cicilan per Bulan
+                            </p>
+                            <p className="text-lg sm:text-xl font-bold text-red-600 mt-0.5">
+                              {formatRupiah(monthlyCicilan)}{" "}
+                              <span className="text-xs font-normal">
+                                / bulan
+                              </span>
+                            </p>
+                          </div>
+                        </div>
+                      );
+                    })()
+                  ))}
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1.5">
@@ -1512,122 +1549,246 @@ export default function UserPage({
                 </p>
               </div>
             ) : (
-              <div className="space-y-4">
-                {decidedBookings.map((b) => {
-                  const isRead = readBookingIds.includes(b.id);
-                  const isApproved = b.status === "Confirmed";
-                  return (
-                    <div
-                      key={`booking-${b.id}`}
-                      className={`bg-white p-6 rounded-2xl border space-y-2 ${
-                        !isRead ? "border-red-300 shadow-xs" : "border-slate-200"
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <h3 className="font-bold text-sm text-slate-900 flex items-center gap-2">
-                          <Calendar className="w-4 h-4 text-red-600" />
-                          <span>
-                            Jadwal Test Drive{" "}
-                            {isApproved ? "Dikonfirmasi" : "Ditolak"}
-                          </span>
-                        </h3>
-                        <span
-                          className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
-                            isApproved
-                              ? "bg-emerald-50 text-emerald-700"
-                              : "bg-red-50 text-red-700"
-                          }`}
-                        >
-                          {b.status}
-                        </span>
-                      </div>
-                      <p className="text-xs text-slate-700">
-                        Pengajuan Test Drive unit <strong>{b.car_name}</strong>{" "}
-                        pada tanggal <strong>{b.booking_date}</strong> (
-                        {b.booking_time}) telah{" "}
-                        <strong>
-                          {isApproved ? "dikonfirmasi" : "ditolak"}
-                        </strong>{" "}
-                        oleh Admin.
-                      </p>
-                      <div className="pt-2">
-                        {isRead ? (
-                          <span className="px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-bold inline-flex items-center gap-1">
-                            <CheckCheck className="w-3.5 h-3.5" />
-                            <span>Sudah Dibaca</span>
-                          </span>
-                        ) : (
+              (() => {
+                const q = userNotifSearch.trim().toLowerCase();
+                const filteredBookings =
+                  userNotifTypeFilter === "Pengajuan"
+                    ? []
+                    : decidedBookings.filter((b) => {
+                        if (
+                          userNotifTypeFilter === "Belum Dibaca" &&
+                          readBookingIds.includes(b.id)
+                        ) {
+                          return false;
+                        }
+                        if (!q) return true;
+                        return [
+                          b.car_name,
+                          b.status,
+                          b.booking_date,
+                          b.booking_time,
+                          "test drive",
+                        ]
+                          .filter(Boolean)
+                          .some((v) => String(v).toLowerCase().includes(q));
+                      });
+
+                const filteredRequests =
+                  userNotifTypeFilter === "Test Drive"
+                    ? []
+                    : repliedRequests.filter((req) => {
+                        if (
+                          userNotifTypeFilter === "Belum Dibaca" &&
+                          req.customer_read
+                        ) {
+                          return false;
+                        }
+                        if (!q) return true;
+                        return [
+                          req.item_name,
+                          req.item_code,
+                          req.status,
+                          req.admin_reply,
+                          req.payment_method,
+                          "pengajuan",
+                        ]
+                          .filter(Boolean)
+                          .some((v) => String(v).toLowerCase().includes(q));
+                      });
+
+                const hasAnyMatched =
+                  filteredBookings.length > 0 || filteredRequests.length > 0;
+
+                return (
+                  <div className="space-y-4">
+                    {/* Search & Filter Notifikasi User */}
+                    <div className="bg-white p-4 rounded-2xl border border-slate-200 space-y-3">
+                      <div className="relative">
+                        <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                        <input
+                          type="text"
+                          placeholder="Cari notifikasi (nama mobil, barang, status, tanggal, atau catatan Admin)..."
+                          value={userNotifSearch}
+                          onChange={(e) => setUserNotifSearch(e.target.value)}
+                          className="w-full pl-9 pr-9 py-2.5 rounded-xl bg-stone-50 border border-slate-200 text-xs focus:outline-none focus:border-red-600 focus:bg-white"
+                        />
+                        {userNotifSearch && (
                           <button
                             type="button"
-                            onClick={() => handleMarkBookingRead(b.id)}
-                            className="px-3.5 py-1.5 rounded-xl bg-slate-900 hover:bg-red-600 text-white text-xs font-semibold transition"
+                            onClick={() => setUserNotifSearch("")}
+                            className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-md text-slate-400 hover:text-slate-700"
+                            title="Hapus pencarian"
                           >
-                            Tandai Sudah Dibaca
+                            <X className="w-3.5 h-3.5" />
                           </button>
                         )}
                       </div>
-                    </div>
-                  );
-                })}
 
-                {repliedRequests.map((req) => (
-                  <div
-                    key={`req-${req.id}`}
-                    className={`bg-white p-6 rounded-2xl border space-y-2 ${
-                      !req.customer_read
-                        ? "border-red-300 shadow-xs"
-                        : "border-slate-200"
-                    }`}
-                  >
-                    <h3 className="font-bold text-sm text-slate-900">
-                      Permintaan Barang {req.status}
-                    </h3>
-                    <p className="text-xs text-slate-700">
-                      Permintaan <strong>{req.item_name}</strong> sebanyak{" "}
-                      <strong>{req.quantity} unit/pcs</strong> telah{" "}
-                      <strong>{req.status.toLowerCase()}</strong> oleh Admin.
-                      Catatan Admin: {req.admin_reply || "-"}
-                    </p>
-                    <div className="text-xs text-slate-500 space-y-0.5 pt-1">
-                      <div>Barang: {req.item_name}</div>
-                      <div>Jumlah: {req.quantity}</div>
-                      <div>
-                        Status Permintaan:{" "}
-                        <strong
-                          className={
-                            req.status === "Disetujui"
-                              ? "text-emerald-700"
-                              : "text-red-600"
-                          }
-                        >
-                          {req.status}
-                        </strong>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap gap-1.5">
+                          {[
+                            "Semua",
+                            "Belum Dibaca",
+                            "Pengajuan",
+                            "Test Drive",
+                          ].map((f) => (
+                            <button
+                              key={f}
+                              type="button"
+                              onClick={() => setUserNotifTypeFilter(f)}
+                              className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition ${
+                                userNotifTypeFilter === f
+                                  ? "bg-red-600 border-red-600 text-white"
+                                  : "bg-white border-slate-200 text-slate-600 hover:bg-stone-100"
+                              }`}
+                            >
+                              {f}
+                            </button>
+                          ))}
+                        </div>
+                        <span className="text-[11px] text-slate-500">
+                          Menampilkan{" "}
+                          <strong>
+                            {filteredBookings.length + filteredRequests.length}
+                          </strong>{" "}
+                          notifikasi
+                        </span>
                       </div>
                     </div>
-                    <div className="text-[11px] text-slate-400 pt-1">
-                      {req.created_at
-                        ? new Date(req.created_at).toLocaleString("id-ID")
-                        : "-"}
-                    </div>
 
-                    <div className="pt-2">
-                      {req.customer_read ? (
-                        <span className="px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-bold inline-flex items-center gap-1">
-                          <CheckCheck className="w-3.5 h-3.5" />
-                          <span>Sudah Dibaca</span>
-                        </span>
-                      ) : (
-                        <button
-                          onClick={() => handleMarkCustomerRead(req.id)}
-                          className="px-3.5 py-1.5 rounded-xl bg-slate-900 hover:bg-red-600 text-white text-xs font-semibold transition"
-                        >
-                          Tandai Sudah Dibaca
-                        </button>
-                      )}
-                    </div>
+                    {!hasAnyMatched ? (
+                      <div className="bg-white p-10 rounded-2xl border border-dashed border-slate-200 text-center space-y-2">
+                        <Search className="w-7 h-7 text-slate-400 mx-auto" />
+                        <p className="text-xs font-semibold text-slate-700">
+                          Tidak ada notifikasi yang sesuai dengan pencarian atau
+                          filter saat ini.
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="space-y-4">
+                        {filteredBookings.map((b) => {
+                          const isRead = readBookingIds.includes(b.id);
+                          const isApproved = b.status === "Confirmed";
+                          return (
+                            <div
+                              key={`booking-${b.id}`}
+                              className={`bg-white p-6 rounded-2xl border space-y-2 ${
+                                !isRead
+                                  ? "border-red-300 shadow-xs"
+                                  : "border-slate-200"
+                              }`}
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <h3 className="font-bold text-sm text-slate-900 flex items-center gap-2">
+                                  <Calendar className="w-4 h-4 text-red-600" />
+                                  <span>
+                                    Jadwal Test Drive{" "}
+                                    {isApproved ? "Dikonfirmasi" : "Ditolak"}
+                                  </span>
+                                </h3>
+                                <span
+                                  className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                                    isApproved
+                                      ? "bg-emerald-50 text-emerald-700"
+                                      : "bg-red-50 text-red-700"
+                                  }`}
+                                >
+                                  {b.status}
+                                </span>
+                              </div>
+                              <p className="text-xs text-slate-700">
+                                Pengajuan Test Drive unit{" "}
+                                <strong>{b.car_name}</strong> pada tanggal{" "}
+                                <strong>{b.booking_date}</strong> (
+                                {b.booking_time}) telah{" "}
+                                <strong>
+                                  {isApproved ? "dikonfirmasi" : "ditolak"}
+                                </strong>{" "}
+                                oleh Admin.
+                              </p>
+                              <div className="pt-2">
+                                {isRead ? (
+                                  <span className="px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-bold inline-flex items-center gap-1">
+                                    <CheckCheck className="w-3.5 h-3.5" />
+                                    <span>Sudah Dibaca</span>
+                                  </span>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleMarkBookingRead(b.id)}
+                                    className="px-3.5 py-1.5 rounded-xl bg-slate-900 hover:bg-red-600 text-white text-xs font-semibold transition"
+                                  >
+                                    Tandai Sudah Dibaca
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
+
+                        {filteredRequests.map((req) => (
+                          <div
+                            key={`req-${req.id}`}
+                            className={`bg-white p-6 rounded-2xl border space-y-2 ${
+                              !req.customer_read
+                                ? "border-red-300 shadow-xs"
+                                : "border-slate-200"
+                            }`}
+                          >
+                            <h3 className="font-bold text-sm text-slate-900">
+                              Permintaan Barang {req.status}
+                            </h3>
+                            <p className="text-xs text-slate-700">
+                              Permintaan <strong>{req.item_name}</strong> sebanyak{" "}
+                              <strong>{req.quantity} unit/pcs</strong> telah{" "}
+                              <strong>{req.status.toLowerCase()}</strong> oleh
+                              Admin. Catatan Admin: {req.admin_reply || "-"}
+                            </p>
+                            <div className="text-xs text-slate-500 space-y-0.5 pt-1">
+                              <div>Barang: {req.item_name}</div>
+                              <div>Jumlah: {req.quantity}</div>
+                              <div>
+                                Status Permintaan:{" "}
+                                <strong
+                                  className={
+                                    req.status === "Disetujui"
+                                      ? "text-emerald-700"
+                                      : "text-red-600"
+                                  }
+                                >
+                                  {req.status}
+                                </strong>
+                              </div>
+                            </div>
+                            <div className="text-[11px] text-slate-400 pt-1">
+                              {req.created_at
+                                ? new Date(req.created_at).toLocaleString("id-ID")
+                                : "-"}
+                            </div>
+
+                            <div className="pt-2">
+                              {req.customer_read ? (
+                                <span className="px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-bold inline-flex items-center gap-1">
+                                  <CheckCheck className="w-3.5 h-3.5" />
+                                  <span>Sudah Dibaca</span>
+                                </span>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => handleMarkCustomerRead(req.id)}
+                                  className="px-3.5 py-1.5 rounded-xl bg-slate-900 hover:bg-red-600 text-white text-xs font-semibold transition"
+                                >
+                                  Tandai Sudah Dibaca
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
-                ))}
-              </div>
+                );
+              })()
             )}
           </section>
         )}
@@ -2149,6 +2310,17 @@ export default function UserPage({
           );
         })()}
 
+        {/* TAB 9: DOWNLOAD E-BROSUR WULING */}
+        {activeTab === "brosur" && (
+          <UserBrochureSection
+            key={brochureInitialCar || "brosur-default"}
+            cars={cars}
+            currentUser={currentUser}
+            initialCarName={brochureInitialCar}
+            showToast={showToast}
+          />
+        )}
+
         {/* TAB 8: KONTAK WHATSAPP SHOWROOM */}
         {activeTab === "kontak" && (
           <section className="space-y-6">
@@ -2264,66 +2436,93 @@ export default function UserPage({
         )}
           </>
         )}
-      </main>
+        </main>
+      </div>
 
       {/* MODAL INTERAKTIF MOBIL */}
       {selectedCar && (
         <ModalPortal onClose={() => setSelectedCar(null)}>
           <div className="bg-white rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto border border-slate-200 shadow-xl animate-modal">
-            <div className="px-5 sm:px-6 py-4 border-b border-slate-200 flex items-center justify-between sticky top-0 bg-white z-10">
-              <div>
+            <div className="px-5 sm:px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-2 sticky top-0 bg-white z-10">
+              <div className="min-w-0">
                 <span className="text-[11px] font-semibold text-red-600 block">
                   {selectedCar.category}
                 </span>
-                <h4 className="font-bold text-base text-slate-900">
+                <h4 className="font-bold text-base text-slate-900 truncate">
                   {selectedCar.name}
                 </h4>
               </div>
-              <button
-                type="button"
-                onClick={() => setSelectedCar(null)}
-                className="p-2 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-              >
-                <X className="w-5 h-5" />
-              </button>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBrochureInitialCar(selectedCar.name);
+                    setSelectedCar(null);
+                    switchTab("brosur");
+                  }}
+                  className="px-2.5 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-[11px] font-bold inline-flex items-center gap-1 transition"
+                >
+                  <FileDown className="w-3.5 h-3.5" />
+                  <span>Download Brosur</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedCar(null)}
+                  className="p-2 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
             </div>
 
-            <div className="grid grid-cols-3 border-b border-slate-200 text-[11px] sm:text-xs font-semibold bg-stone-50">
+            <div className="grid grid-cols-4 border-b border-slate-200 text-[10.5px] sm:text-xs font-semibold bg-stone-50">
               <button
                 type="button"
                 onClick={() => setModalMode("detail")}
-                className={`min-h-[44px] py-3 flex items-center justify-center gap-1.5 ${
+                className={`min-h-[44px] py-3 px-1 flex items-center justify-center gap-1 ${
                   modalMode === "detail"
                     ? "bg-white border-b-2 border-red-600 text-red-600"
                     : "text-slate-500"
                 }`}
               >
-                <Info className="w-3.5 h-3.5" />
+                <Info className="w-3.5 h-3.5 shrink-0" />
                 <span>Spesifikasi</span>
               </button>
               <button
                 type="button"
                 onClick={() => setModalMode("credit")}
-                className={`min-h-[44px] py-3 flex items-center justify-center gap-1.5 ${
+                className={`min-h-[44px] py-3 px-1 flex items-center justify-center gap-1 ${
                   modalMode === "credit"
                     ? "bg-white border-b-2 border-red-600 text-red-600"
                     : "text-slate-500"
                 }`}
               >
-                <Calculator className="w-3.5 h-3.5" />
-                <span>Simulasi Kredit</span>
+                <Calculator className="w-3.5 h-3.5 shrink-0" />
+                <span>Kredit</span>
               </button>
               <button
                 type="button"
                 onClick={() => setModalMode("booking")}
-                className={`min-h-[44px] py-3 flex items-center justify-center gap-1.5 ${
+                className={`min-h-[44px] py-3 px-1 flex items-center justify-center gap-1 ${
                   modalMode === "booking"
                     ? "bg-white border-b-2 border-red-600 text-red-600"
                     : "text-slate-500"
                 }`}
               >
-                <Calendar className="w-3.5 h-3.5" />
+                <Calendar className="w-3.5 h-3.5 shrink-0" />
                 <span>Test Drive</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setModalMode("brosur")}
+                className={`min-h-[44px] py-3 px-1 flex items-center justify-center gap-1 ${
+                  modalMode === "brosur"
+                    ? "bg-white border-b-2 border-red-600 text-red-600"
+                    : "text-slate-500"
+                }`}
+              >
+                <FileDown className="w-3.5 h-3.5 shrink-0" />
+                <span>Brosur</span>
               </button>
             </div>
 
@@ -2388,6 +2587,18 @@ export default function UserPage({
                       Booking Test Drive
                     </button>
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setBrochureInitialCar(selectedCar.name);
+                      setSelectedCar(null);
+                      switchTab("brosur");
+                    }}
+                    className="w-full py-3 rounded-xl bg-red-50 hover:bg-red-100 border border-red-200 text-red-700 font-bold text-xs inline-flex items-center justify-center gap-2 transition"
+                  >
+                    <FileDown className="w-4 h-4 text-red-600" />
+                    <span>Download Brosur {selectedCar.name}</span>
+                  </button>
                 </div>
               )}
 
@@ -2463,6 +2674,24 @@ export default function UserPage({
                       <span className="text-xs font-normal">/ bulan</span>
                     </p>
                   </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOrderForm({
+                        item_type: "Mobil",
+                        item_name: selectedCar.name,
+                        quantity: 1,
+                        payment_method: "Kredit / Leasing",
+                        customer_note: "",
+                      });
+                      setSelectedCar(null);
+                      switchTab("pengajuan");
+                    }}
+                    className="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-red-600 text-white font-semibold text-xs transition"
+                  >
+                    Ajukan Order Kredit Unit Ini
+                  </button>
                 </div>
               )}
 
@@ -2536,6 +2765,54 @@ export default function UserPage({
                   </button>
                 </form>
               )}
+
+              {modalMode === "brosur" && (() => {
+                const officialBrochure = getOfficialBrochureAsset(
+                  selectedCar.name,
+                );
+                return (
+                  <div className="space-y-4">
+                    <div className="rounded-xl overflow-hidden border border-slate-200 bg-stone-50">
+                      <div className="h-52 overflow-hidden bg-slate-100">
+                        <img
+                          src={
+                            officialBrochure?.previewPages?.[0] ||
+                            selectedCar.image
+                          }
+                          alt={`Cover Brosur ${selectedCar.name}`}
+                          className="w-full h-full object-cover object-top"
+                        />
+                      </div>
+                      <div className="p-3.5 space-y-1">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-red-50 text-red-700 text-[10px] font-bold">
+                          E-Brochure Resmi Wuling
+                        </span>
+                        <h5 className="text-sm font-bold text-slate-900">
+                          Katalog &amp; Spesifikasi Lengkap {selectedCar.name}
+                        </h5>
+                        <p className="text-xs text-slate-500 leading-relaxed">
+                          Berisi foto unit {selectedCar.name}, tabel spesifikasi
+                          lengkap tiap varian, fitur unggulan, dan pilihan warna
+                          resmi Wuling.
+                        </p>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setBrochureInitialCar(selectedCar.name);
+                        setSelectedCar(null);
+                        switchTab("brosur");
+                      }}
+                      className="w-full py-3 rounded-xl bg-red-600 hover:bg-red-700 text-white font-semibold text-xs inline-flex items-center justify-center gap-2 transition shadow-xs"
+                    >
+                      <FileDown className="w-4 h-4" />
+                      <span>Isi Form &amp; Download Brosur PDF</span>
+                    </button>
+                  </div>
+                );
+              })()}
             </div>
           </div>
         </ModalPortal>
