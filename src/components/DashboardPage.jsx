@@ -185,8 +185,14 @@ export default function DashboardPage({
 
                 <div className="px-5 py-3 bg-stone-50/70 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
                   <span>{car.range_or_engine}</span>
-                  <span className="font-semibold text-emerald-700">
-                    Ready: {car.stock} Unit
+                  <span
+                    className={`font-semibold ${
+                      Number(car.stock) > 0
+                        ? "text-emerald-700"
+                        : "text-amber-700"
+                    }`}
+                  >
+                    {Number(car.stock) > 0 ? "Ready" : "Inden"}
                   </span>
                 </div>
               </div>
