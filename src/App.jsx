@@ -1091,6 +1091,8 @@ export default function App() {
         {activePage === "welcome" && (
           <WelcomePage
             cars={cars}
+            vouchers={vouchers}
+            testDriveLocations={testDriveLocations}
             currentUser={currentUser}
             navigateTo={navigateTo}
             handleLogout={handleLogout}
