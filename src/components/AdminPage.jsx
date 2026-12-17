@@ -18,7 +18,17 @@ import AdminNotifikasi from "./admin/AdminNotifikasi";
 import AdminLaporan from "./admin/AdminLaporan";
 import AdminInfoContact from "./admin/AdminInfoContact";
 import AdminUpdateBrosur from "./admin/AdminUpdateBrosur";
+import AdminBookingServis from "./admin/AdminBookingServis";
+import AdminVoucher from "./admin/AdminVoucher";
 import ModalPortal from "./ModalPortal";
+import {
+  SERVICE_BOOKINGS_STORAGE_KEY,
+  SERVICE_BOOKINGS_EVENT,
+  VOUCHER_CLAIMS_STORAGE_KEY,
+  VOUCHER_CLAIMS_EVENT,
+  loadLocalList,
+  saveLocalList,
+} from "../lib/serviceVoucherData";
 import {
   BROCHURE_DOWNLOADS_EVENT,
   BROCHURE_DOWNLOADS_STORAGE_KEY,
@@ -52,6 +62,14 @@ export default function AdminPage({
   onAddContact,
   onUpdateContact,
   onDeleteContact,
+  testDriveLocations = [],
+  onAddTestLocation,
+  onUpdateTestLocation,
+  onDeleteTestLocation,
+  vouchers = [],
+  onAddVoucher,
+  onUpdateVoucher,
+  onDeleteVoucher,
 }) {
   const [adminTab, setAdminTab] = useState("dashboard");
   const [isSidebarOpen, setIsSidebarOpen] = useState(() =>
@@ -63,6 +81,12 @@ export default function AdminPage({
   const [requests, setRequests] = useState([]);
   const [brochureDownloads, setBrochureDownloads] = useState(() =>
     loadBrochureDownloads(),
+  );
+  const [serviceBookings, setServiceBookings] = useState(() =>
+    loadLocalList(SERVICE_BOOKINGS_STORAGE_KEY, []),
+  );
+  const [voucherClaims, setVoucherClaims] = useState(() =>
+    loadLocalList(VOUCHER_CLAIMS_STORAGE_KEY, []),
   );
   const [transactions, setTransactions] = useState([]);
   const [isLoadingAdmin, setIsLoadingAdmin] = useState(isSupabaseConfigured);
@@ -113,20 +137,45 @@ export default function AdminPage({
     if (!isSupabaseConfigured) return;
     if (showSkeleton) setIsLoadingAdmin(true);
     try {
-      const [partsRes, reqRes, trxRes, dlList] = await Promise.all([
-        supabase.from("spareparts").select("*").order("id", { ascending: false }),
-        supabase.from("item_requests").select("*").order("id", { ascending: false }),
-        supabase
-          .from("stock_transactions")
-          .select("*")
-          .order("id", { ascending: false }),
-        fetchBrochureDownloads(),
-      ]);
+      const [partsRes, reqRes, trxRes, dlList, srvRes, claimRes] =
+        await Promise.all([
+          supabase
+            .from("spareparts")
+            .select("*")
+            .order("id", { ascending: false }),
+          supabase
+            .from("item_requests")
+            .select("*")
+            .order("id", { ascending: false }),
+          supabase
+            .from("stock_transactions")
+            .select("*")
+            .order("id", { ascending: false }),
+          fetchBrochureDownloads(),
+          supabase
+            .from("service_bookings")
+            .select("*")
+            .order("id", { ascending: false }),
+          supabase
+            .from("voucher_claims")
+            .select("*")
+            .order("id", { ascending: false }),
+        ]);
 
       if (partsRes.data) setSpareparts(partsRes.data);
       if (reqRes.data) setRequests(reqRes.data);
       if (trxRes.data) setTransactions(trxRes.data);
       if (dlList) setBrochureDownloads(dlList);
+      if (!srvRes.error && srvRes.data) {
+        setServiceBookings(srvRes.data);
+      } else {
+        setServiceBookings(loadLocalList(SERVICE_BOOKINGS_STORAGE_KEY, []));
+      }
+      if (!claimRes.error && claimRes.data) {
+        setVoucherClaims(claimRes.data);
+      } else {
+        setVoucherClaims(loadLocalList(VOUCHER_CLAIMS_STORAGE_KEY, []));
+      }
     } catch (err) {
       console.error("Gagal mengambil data admin:", err);
     } finally {
@@ -192,6 +241,42 @@ export default function AdminPage({
           }
         },
       )
+      .on(
+        "postgres_changes",
+        { event: "INSERT", schema: "public", table: "service_bookings" },
+        (payload) => {
+          const sb = payload.new;
+          if (!sb) return;
+          setServiceBookings((prev) =>
+            prev.some((s) => String(s.id) === String(sb.id))
+              ? prev
+              : [sb, ...prev],
+          );
+          if (showToast) {
+            showToast(
+              `Booking Servis baru: ${sb.customer_name} (${sb.vehicle_type})!`,
+            );
+          }
+        },
+      )
+      .on(
+        "postgres_changes",
+        { event: "INSERT", schema: "public", table: "voucher_claims" },
+        (payload) => {
+          const vc = payload.new;
+          if (!vc) return;
+          setVoucherClaims((prev) =>
+            prev.some((c) => String(c.id) === String(vc.id))
+              ? prev
+              : [vc, ...prev],
+          );
+          if (showToast) {
+            showToast(
+              `Klaim Voucher baru: ${vc.customer_name} (${vc.voucher_code})!`,
+            );
+          }
+        },
+      )
       .subscribe();
 
     return () => {
@@ -200,20 +285,34 @@ export default function AdminPage({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Sync lokal / lintas tab untuk notifikasi download brosur user
+  // Sync lokal / lintas tab untuk notifikasi download brosur, service bookings & klaim voucher
   useEffect(() => {
     const syncLocalDownloads = () => {
       setBrochureDownloads(loadBrochureDownloads());
     };
+    const syncLocalServices = () => {
+      setServiceBookings(loadLocalList(SERVICE_BOOKINGS_STORAGE_KEY, []));
+    };
+    const syncLocalClaims = () => {
+      setVoucherClaims(loadLocalList(VOUCHER_CLAIMS_STORAGE_KEY, []));
+    };
     const handleStorage = (e) => {
       if (e.key === BROCHURE_DOWNLOADS_STORAGE_KEY) {
         syncLocalDownloads();
+      } else if (e.key === SERVICE_BOOKINGS_STORAGE_KEY) {
+        syncLocalServices();
+      } else if (e.key === VOUCHER_CLAIMS_STORAGE_KEY) {
+        syncLocalClaims();
       }
     };
     window.addEventListener(BROCHURE_DOWNLOADS_EVENT, syncLocalDownloads);
+    window.addEventListener(SERVICE_BOOKINGS_EVENT, syncLocalServices);
+    window.addEventListener(VOUCHER_CLAIMS_EVENT, syncLocalClaims);
     window.addEventListener("storage", handleStorage);
     return () => {
       window.removeEventListener(BROCHURE_DOWNLOADS_EVENT, syncLocalDownloads);
+      window.removeEventListener(SERVICE_BOOKINGS_EVENT, syncLocalServices);
+      window.removeEventListener(VOUCHER_CLAIMS_EVENT, syncLocalClaims);
       window.removeEventListener("storage", handleStorage);
     };
   }, []);
@@ -521,20 +620,33 @@ export default function AdminPage({
   );
   const unreadNotifCount =
     requests.filter((r) => !r.admin_read).length +
-    brochureDownloads.filter((d) => !d.admin_read).length;
+    brochureDownloads.filter((d) => !d.admin_read).length +
+    serviceBookings.filter((s) => !s.admin_read).length +
+    voucherClaims.filter((c) => !c.admin_read).length;
   const pendingRequestsCount = requests.filter(
     (r) => r.status === "Pending",
   ).length;
   const pendingBookingsCount = bookings.filter(
     (b) => b.status === "Pending",
   ).length;
+  const pendingServiceCount = serviceBookings.filter(
+    (s) => s.status === "Pending",
+  ).length;
 
   const switchAdminTab = (tab) => {
     setAdminTab(tab);
     if (tab === "notifikasi") {
       setBrochureDownloads(loadBrochureDownloads());
+      setServiceBookings(loadLocalList(SERVICE_BOOKINGS_STORAGE_KEY, []));
+      setVoucherClaims(loadLocalList(VOUCHER_CLAIMS_STORAGE_KEY, []));
     }
-    if (tab === "notifikasi" || tab === "laporan" || tab === "stok-sparepart") {
+    if (
+      tab === "notifikasi" ||
+      tab === "laporan" ||
+      tab === "stok-sparepart" ||
+      tab === "booking-servis" ||
+      tab === "kupon-voucher"
+    ) {
       fetchAdminTables({ showSkeleton: true });
     }
     if (window.innerWidth < 1024) {
@@ -555,20 +667,136 @@ export default function AdminPage({
     setBrochureDownloads(updated);
   };
 
+  const handleUpdateServiceStatus = async (
+    serviceId,
+    newStatus,
+    replyNote = "",
+  ) => {
+    if (isSupabaseConfigured && typeof serviceId === "number") {
+      await supabase
+        .from("service_bookings")
+        .update({
+          status: newStatus,
+          admin_reply: replyNote,
+          admin_read: true,
+          customer_read: false,
+        })
+        .eq("id", serviceId);
+    }
+    const updateList = (list) =>
+      list.map((s) =>
+        String(s.id) === String(serviceId)
+          ? {
+              ...s,
+              status: newStatus,
+              admin_reply: replyNote,
+              admin_read: true,
+              customer_read: false,
+            }
+          : s,
+      );
+    setServiceBookings(updateList);
+    saveLocalList(
+      SERVICE_BOOKINGS_STORAGE_KEY,
+      SERVICE_BOOKINGS_EVENT,
+      updateList(loadLocalList(SERVICE_BOOKINGS_STORAGE_KEY, [])),
+    );
+    showToast?.(`Status Booking Servis diubah menjadi ${newStatus}.`);
+  };
+
+  const confirmUpdateServiceStatus = (serviceId, newStatus, replyNote = "") => {
+    const target = serviceBookings.find((s) => String(s.id) === String(serviceId));
+    const actionLabel =
+      newStatus === "Confirmed"
+        ? "menyetujui"
+        : newStatus === "Completed"
+          ? "menandai selesai"
+          : "menolak";
+    requestConfirm({
+      title:
+        newStatus === "Confirmed"
+          ? "Setujui Booking Servis?"
+          : newStatus === "Completed"
+            ? "Tandai Servis Selesai?"
+            : "Tolak Booking Servis?",
+      message: `Apakah Anda yakin ingin ${actionLabel} jadwal servis ${target?.vehicle_type || "unit"} atas nama ${target?.customer_name || "customer"}?`,
+      confirmLabel:
+        newStatus === "Rejected" ? "Ya, Tolak" : "Ya, Konfirmasi",
+      tone: newStatus === "Rejected" ? "danger" : "primary",
+      onConfirm: () =>
+        handleUpdateServiceStatus(serviceId, newStatus, replyNote),
+    });
+  };
+
+  const confirmMarkClaimUsed = (claim) => {
+    requestConfirm({
+      title: "Tandai Voucher Sudah Digunakan?",
+      message: `Tandai kode klaim "${claim.claim_code}" milik ${claim.customer_name} sudah ditukarkan?`,
+      confirmLabel: "Ya, Tandai Dipakai",
+      tone: "primary",
+      onConfirm: async () => {
+        if (isSupabaseConfigured && typeof claim.id === "number") {
+          await supabase
+            .from("voucher_claims")
+            .update({
+              status: "Digunakan",
+              used_in: claim.used_in || "Showroom Kramat Jati",
+              admin_read: true,
+            })
+            .eq("id", claim.id);
+        }
+        const updateClaims = (list) =>
+          list.map((c) =>
+            String(c.id) === String(claim.id)
+              ? {
+                  ...c,
+                  status: "Digunakan",
+                  used_in: c.used_in || "Showroom Kramat Jati",
+                  admin_read: true,
+                }
+              : c,
+          );
+        setVoucherClaims(updateClaims);
+        saveLocalList(
+          VOUCHER_CLAIMS_STORAGE_KEY,
+          VOUCHER_CLAIMS_EVENT,
+          updateClaims(loadLocalList(VOUCHER_CLAIMS_STORAGE_KEY, [])),
+        );
+        showToast?.(`Voucher ${claim.claim_code} ditandai sudah digunakan.`);
+      },
+    });
+  };
+
   const confirmMarkAllAdminRead = () => {
     requestConfirm({
       title: "Tandai Semua Notifikasi Dibaca?",
-      message: `Apakah Anda yakin menandai seluruh ${unreadNotifCount} notifikasi (pengajuan & download brosur) sudah dibaca?`,
+      message: `Apakah Anda yakin menandai seluruh ${unreadNotifCount} notifikasi sudah dibaca?`,
       confirmLabel: "Ya, Tandai Semua",
       tone: "primary",
       onConfirm: async () => {
         if (isSupabaseConfigured) {
-          await supabase
-            .from("item_requests")
-            .update({ admin_read: true })
-            .eq("admin_read", false);
+          await Promise.all([
+            supabase
+              .from("item_requests")
+              .update({ admin_read: true })
+              .eq("admin_read", false),
+            supabase
+              .from("service_bookings")
+              .update({ admin_read: true })
+              .eq("admin_read", false),
+            supabase
+              .from("voucher_claims")
+              .update({ admin_read: true })
+              .eq("admin_read", false),
+          ]);
         }
         setRequests((prev) => prev.map((r) => ({ ...r, admin_read: true })));
+        setServiceBookings((prev) =>
+          prev.map((s) => ({ ...s, admin_read: true })),
+        );
+        setVoucherClaims((prev) =>
+          prev.map((c) => ({ ...c, admin_read: true })),
+        );
         const updatedDl = await markAllBrochureDownloadsRead();
         setBrochureDownloads(updatedDl);
         showToast("Semua notifikasi ditandai sudah dibaca.");
@@ -674,6 +902,8 @@ export default function AdminPage({
     if (adminTab === "stok-mobil") return "Manajemen Stok Mobil";
     if (adminTab === "stok-sparepart") return "Manajemen Stok Sparepart";
     if (adminTab === "laporan") return "Laporan Gudang & Grafik";
+    if (adminTab === "booking-servis") return "Booking Servis Pelanggan";
+    if (adminTab === "kupon-voucher") return "Manajemen Kupon & Voucher";
     if (adminTab === "info-contact") return "Info Contact Showroom";
     if (adminTab === "update-brosur") return "Update E-Brosur & Form User";
     return "Panel Admin";
@@ -689,6 +919,8 @@ export default function AdminPage({
         totalCarUnits={totalCarUnits}
         totalSparepartUnits={totalSparepartUnits}
         unreadNotifCount={unreadNotifCount}
+        pendingServiceCount={pendingServiceCount}
+        vouchersCount={vouchers.length}
         handleLogout={confirmLogout}
       />
 
@@ -793,7 +1025,12 @@ export default function AdminPage({
                   cars={cars}
                   spareparts={spareparts}
                   bookings={bookings}
+                  serviceBookings={serviceBookings}
                   requests={requests}
+                  testDriveLocations={testDriveLocations}
+                  onAddTestLocation={onAddTestLocation}
+                  onUpdateTestLocation={onUpdateTestLocation}
+                  onDeleteTestLocation={onDeleteTestLocation}
                   carCategories={carCategories}
                   partCategories={partCategories}
                   totalCarUnits={totalCarUnits}
@@ -801,8 +1038,12 @@ export default function AdminPage({
                   unreadNotifCount={unreadNotifCount}
                   pendingRequestsCount={pendingRequestsCount}
                   pendingBookingsCount={pendingBookingsCount}
+                  pendingServiceCount={pendingServiceCount}
                   switchAdminTab={switchAdminTab}
                   handleUpdateBookingStatus={confirmUpdateBookingStatus}
+                  onUpdateServiceStatus={confirmUpdateServiceStatus}
+                  requestConfirm={requestConfirm}
+                  showToast={showToast}
                 />
               )}
 
@@ -811,6 +1052,8 @@ export default function AdminPage({
                   requests={requests}
                   brochureDownloads={brochureDownloads}
                   bookings={bookings}
+                  serviceBookings={serviceBookings}
+                  voucherClaims={voucherClaims}
                   cars={cars}
                   spareparts={spareparts}
                   onReplyRequest={confirmReplyRequest}
@@ -818,6 +1061,7 @@ export default function AdminPage({
                   onMarkBrochureRead={handleMarkBrochureRead}
                   onMarkAllAdminRead={confirmMarkAllAdminRead}
                   onUpdateBookingStatus={confirmUpdateBookingStatus}
+                  onUpdateServiceStatus={confirmUpdateServiceStatus}
                 />
               )}
 
@@ -852,6 +1096,26 @@ export default function AdminPage({
                   spareparts={spareparts}
                   transactions={transactions}
                   onQuickStockTransaction={handleQuickStockTransaction}
+                  requestConfirm={requestConfirm}
+                  showToast={showToast}
+                />
+              )}
+
+              {adminTab === "booking-servis" && (
+                <AdminBookingServis
+                  serviceBookings={serviceBookings}
+                  onUpdateServiceStatus={confirmUpdateServiceStatus}
+                />
+              )}
+
+              {adminTab === "kupon-voucher" && (
+                <AdminVoucher
+                  vouchers={vouchers}
+                  voucherClaims={voucherClaims}
+                  onAddVoucher={onAddVoucher}
+                  onUpdateVoucher={onUpdateVoucher}
+                  onDeleteVoucher={onDeleteVoucher}
+                  onMarkClaimUsed={confirmMarkClaimUsed}
                   requestConfirm={requestConfirm}
                   showToast={showToast}
                 />

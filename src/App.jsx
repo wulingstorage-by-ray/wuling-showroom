@@ -16,6 +16,18 @@ import {
 } from "./lib/supabaseClient";
 import { detectRoleFromEmail } from "./lib/roleUtils";
 import { INITIAL_CONTACTS, normalizeContact } from "./lib/contactsData";
+import {
+  INITIAL_TEST_DRIVE_LOCATIONS,
+  INITIAL_VOUCHERS,
+  TEST_DRIVE_LOCATIONS_STORAGE_KEY,
+  TEST_DRIVE_LOCATIONS_EVENT,
+  VOUCHERS_STORAGE_KEY,
+  VOUCHERS_EVENT,
+  normalizeTestDriveLocation,
+  normalizeVoucher,
+  loadLocalList,
+  saveLocalList,
+} from "./lib/serviceVoucherData";
 import WelcomePage from "./components/WelcomePage";
 import DashboardPage from "./components/DashboardPage";
 import AdminPage from "./components/AdminPage";
@@ -41,6 +53,19 @@ export default function App() {
       // ignore storage errors
     }
     return INITIAL_CONTACTS.map(normalizeContact);
+  });
+  const [testDriveLocations, setTestDriveLocations] = useState(() => {
+    const saved = loadLocalList(
+      TEST_DRIVE_LOCATIONS_STORAGE_KEY,
+      INITIAL_TEST_DRIVE_LOCATIONS,
+    );
+    return (saved.length > 0 ? saved : INITIAL_TEST_DRIVE_LOCATIONS).map(
+      normalizeTestDriveLocation,
+    );
+  });
+  const [vouchers, setVouchers] = useState(() => {
+    const saved = loadLocalList(VOUCHERS_STORAGE_KEY, INITIAL_VOUCHERS);
+    return (saved.length > 0 ? saved : INITIAL_VOUCHERS).map(normalizeVoucher);
   });
   const [currentUser, setCurrentUser] = useState(null);
   const [isPrivacyModalOpen, setIsPrivacyModalOpen] = useState(false);
@@ -117,6 +142,28 @@ export default function App() {
         } catch {
           // ignore
         }
+      }
+
+      const [locRes, vchRes] = await Promise.all([
+        supabase
+          .from("test_drive_locations")
+          .select("*")
+          .order("id", { ascending: true }),
+        supabase.from("vouchers").select("*").order("id", { ascending: true }),
+      ]);
+      if (!locRes.error && Array.isArray(locRes.data) && locRes.data.length > 0) {
+        const normLocs = locRes.data.map(normalizeTestDriveLocation);
+        setTestDriveLocations(normLocs);
+        saveLocalList(
+          TEST_DRIVE_LOCATIONS_STORAGE_KEY,
+          TEST_DRIVE_LOCATIONS_EVENT,
+          normLocs,
+        );
+      }
+      if (!vchRes.error && Array.isArray(vchRes.data) && vchRes.data.length > 0) {
+        const normVouchers = vchRes.data.map(normalizeVoucher);
+        setVouchers(normVouchers);
+        saveLocalList(VOUCHERS_STORAGE_KEY, VOUCHERS_EVENT, normVouchers);
       }
     } catch (err) {
       console.error("Supabase fetch error:", err);
@@ -364,6 +411,7 @@ export default function App() {
     phone,
     booking_date,
     booking_time,
+    test_location = "",
   }) => {
     const newBooking = {
       id: Date.now(),
@@ -373,24 +421,36 @@ export default function App() {
       car_name,
       booking_date,
       booking_time,
+      test_location,
       status: "Pending",
     };
 
     if (isSupabaseConfigured) {
-      const { data, error } = await supabase
+      const insertPayload = {
+        customer_name: newBooking.customer_name,
+        customer_email: newBooking.customer_email,
+        phone: newBooking.phone,
+        car_name: newBooking.car_name,
+        booking_date: newBooking.booking_date,
+        booking_time: newBooking.booking_time,
+        test_location: newBooking.test_location,
+        status: "Pending",
+      };
+
+      let { data, error } = await supabase
         .from("bookings")
-        .insert([
-          {
-            customer_name: newBooking.customer_name,
-            customer_email: newBooking.customer_email,
-            phone: newBooking.phone,
-            car_name: newBooking.car_name,
-            booking_date: newBooking.booking_date,
-            booking_time: newBooking.booking_time,
-            status: "Pending",
-          },
-        ])
+        .insert([insertPayload])
         .select();
+
+      if (error && String(error.message || "").includes("test_location")) {
+        const { test_location: _omit, ...legacyPayload } = insertPayload;
+        const retry = await supabase
+          .from("bookings")
+          .insert([legacyPayload])
+          .select();
+        data = retry.data;
+        error = retry.error;
+      }
 
       if (error) {
         showToast("Gagal mengajukan Test Drive: " + error.message, "error");
@@ -610,6 +670,158 @@ export default function App() {
     setContacts(next);
     persistContactsLocal(next);
     showToast("Contact person berhasil dihapus.");
+  };
+
+  // CRUD Lokasi Test Drive (diatur di Dashboard Admin)
+  const handleAddTestLocation = async (locForm) => {
+    const payload = {
+      name: locForm.name,
+      address: locForm.address || "",
+      hours: locForm.hours || "08:30 - 17:00 WIB",
+      note: locForm.note || "",
+      is_active: locForm.is_active !== false,
+    };
+    let created = normalizeTestDriveLocation({ id: Date.now(), ...payload });
+    if (isSupabaseConfigured) {
+      const { data, error } = await supabase
+        .from("test_drive_locations")
+        .insert([payload])
+        .select()
+        .single();
+      if (!error && data) {
+        created = normalizeTestDriveLocation(data);
+      }
+    }
+    const next = [...testDriveLocations, created];
+    setTestDriveLocations(next);
+    saveLocalList(
+      TEST_DRIVE_LOCATIONS_STORAGE_KEY,
+      TEST_DRIVE_LOCATIONS_EVENT,
+      next,
+    );
+    showToast(`Lokasi Test Drive "${created.name}" berhasil ditambahkan!`);
+    return true;
+  };
+
+  const handleUpdateTestLocation = async (locForm) => {
+    const updated = normalizeTestDriveLocation(locForm);
+    if (isSupabaseConfigured && typeof updated.id === "number") {
+      await supabase
+        .from("test_drive_locations")
+        .update({
+          name: updated.name,
+          address: updated.address,
+          hours: updated.hours,
+          note: updated.note,
+          is_active: updated.is_active,
+        })
+        .eq("id", updated.id);
+    }
+    const next = testDriveLocations.map((l) =>
+      String(l.id) === String(updated.id) ? updated : l,
+    );
+    setTestDriveLocations(next);
+    saveLocalList(
+      TEST_DRIVE_LOCATIONS_STORAGE_KEY,
+      TEST_DRIVE_LOCATIONS_EVENT,
+      next,
+    );
+    showToast(`Lokasi Test Drive "${updated.name}" diperbarui!`);
+    return true;
+  };
+
+  const handleDeleteTestLocation = async (id) => {
+    if (isSupabaseConfigured && typeof id === "number") {
+      await supabase.from("test_drive_locations").delete().eq("id", id);
+    }
+    const next = testDriveLocations.filter((l) => String(l.id) !== String(id));
+    setTestDriveLocations(next);
+    saveLocalList(
+      TEST_DRIVE_LOCATIONS_STORAGE_KEY,
+      TEST_DRIVE_LOCATIONS_EVENT,
+      next,
+    );
+    showToast("Lokasi Test Drive dihapus.");
+  };
+
+  // CRUD Kupon & Voucher
+  const handleAddVoucher = async (vForm) => {
+    const payload = {
+      code: vForm.code,
+      title: vForm.title,
+      category: vForm.category || "Umum",
+      discount_label: vForm.discount_label || "",
+      description: vForm.description || "",
+      quota: Math.max(1, Number(vForm.quota || 50)),
+      claimed_count: 0,
+      valid_until: vForm.valid_until || "2026-12-31",
+      is_active: true,
+    };
+    let created = normalizeVoucher({ id: Date.now(), ...payload });
+    if (isSupabaseConfigured) {
+      const { data, error } = await supabase
+        .from("vouchers")
+        .insert([payload])
+        .select()
+        .single();
+      if (error && String(error.message || "").includes("duplicate")) {
+        showToast(`Kode kupon "${payload.code}" sudah terdaftar!`, "error");
+        return false;
+      }
+      if (!error && data) {
+        created = normalizeVoucher(data);
+      }
+    }
+    const next = [created, ...vouchers];
+    setVouchers(next);
+    saveLocalList(VOUCHERS_STORAGE_KEY, VOUCHERS_EVENT, next);
+    showToast(`Voucher "${created.code}" berhasil ditambahkan!`);
+    return true;
+  };
+
+  const handleUpdateVoucher = async (vForm) => {
+    const updated = normalizeVoucher(vForm);
+    if (isSupabaseConfigured && typeof updated.id === "number") {
+      await supabase
+        .from("vouchers")
+        .update({
+          title: updated.title,
+          category: updated.category,
+          discount_label: updated.discount_label,
+          description: updated.description,
+          quota: updated.quota,
+          valid_until: updated.valid_until,
+          is_active: updated.is_active,
+        })
+        .eq("id", updated.id);
+    }
+    const next = vouchers.map((v) =>
+      String(v.id) === String(updated.id) ? updated : v,
+    );
+    setVouchers(next);
+    saveLocalList(VOUCHERS_STORAGE_KEY, VOUCHERS_EVENT, next);
+    showToast(`Voucher "${updated.code}" diperbarui!`);
+    return true;
+  };
+
+  const handleDeleteVoucher = async (id) => {
+    if (isSupabaseConfigured && typeof id === "number") {
+      await supabase.from("vouchers").delete().eq("id", id);
+    }
+    const next = vouchers.filter((v) => String(v.id) !== String(id));
+    setVouchers(next);
+    saveLocalList(VOUCHERS_STORAGE_KEY, VOUCHERS_EVENT, next);
+    showToast("Voucher dihapus.");
+  };
+
+  const handleVoucherClaimed = (voucherId) => {
+    const next = vouchers.map((v) =>
+      String(v.id) === String(voucherId)
+        ? { ...v, claimed_count: Number(v.claimed_count || 0) + 1 }
+        : v,
+    );
+    setVouchers(next);
+    saveLocalList(VOUCHERS_STORAGE_KEY, VOUCHERS_EVENT, next);
   };
 
   const handleUpdateBookingStatus = async (id, newStatus) => {
@@ -894,6 +1106,9 @@ export default function App() {
             cars={cars}
             bookings={bookings}
             contacts={contacts}
+            testDriveLocations={testDriveLocations}
+            vouchers={vouchers}
+            onVoucherClaimed={handleVoucherClaimed}
             currentUser={currentUser}
             handleLogout={handleLogout}
             onCreateBooking={handleCreateBooking}
@@ -910,6 +1125,14 @@ export default function App() {
             onAddContact={handleAddContact}
             onUpdateContact={handleUpdateContact}
             onDeleteContact={handleDeleteContact}
+            testDriveLocations={testDriveLocations}
+            onAddTestLocation={handleAddTestLocation}
+            onUpdateTestLocation={handleUpdateTestLocation}
+            onDeleteTestLocation={handleDeleteTestLocation}
+            vouchers={vouchers}
+            onAddVoucher={handleAddVoucher}
+            onUpdateVoucher={handleUpdateVoucher}
+            onDeleteVoucher={handleDeleteVoucher}
             currentUser={currentUser}
             handleLogout={handleLogout}
             handleAddCar={handleAddCar}

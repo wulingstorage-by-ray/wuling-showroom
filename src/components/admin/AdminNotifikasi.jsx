@@ -12,6 +12,9 @@ import {
   FileDown,
   X,
   RotateCcw,
+  MapPin,
+  Wrench,
+  Ticket,
 } from "lucide-react";
 import { formatRupiah } from "../../lib/supabaseClient";
 
@@ -19,6 +22,8 @@ export default function AdminNotifikasi({
   requests = [],
   brochureDownloads = [],
   bookings = [],
+  serviceBookings = [],
+  voucherClaims = [],
   cars = [],
   spareparts = [],
   onReplyRequest,
@@ -26,6 +31,7 @@ export default function AdminNotifikasi({
   onMarkBrochureRead,
   onMarkAllAdminRead,
   onUpdateBookingStatus,
+  onUpdateServiceStatus,
 }) {
   const [replyNotes, setReplyNotes] = useState({});
   const [typeFilter, setTypeFilter] = useState("Semua"); // "Semua" | "Pengajuan" | "Download Brosur"
@@ -54,7 +60,16 @@ export default function AdminNotifikasi({
   const unreadBrochureCount = brochureDownloads.filter(
     (d) => !d.admin_read,
   ).length;
-  const totalUnreadCount = unreadReqCount + unreadBrochureCount;
+  const pendingServiceBookings = serviceBookings.filter(
+    (s) => s.status === "Pending",
+  );
+  const unreadServiceCount = serviceBookings.filter((s) => !s.admin_read).length;
+  const unreadVoucherCount = voucherClaims.filter((c) => !c.admin_read).length;
+  const totalUnreadCount =
+    unreadReqCount +
+    unreadBrochureCount +
+    unreadServiceCount +
+    unreadVoucherCount;
   const pendingBookings = bookings.filter((b) => b.status === "Pending");
 
   const normalizedQuery = searchQuery.trim().toLowerCase();
@@ -237,6 +252,12 @@ export default function AdminNotifikasi({
                   <div className="text-slate-600">
                     Jadwal: <strong>{b.booking_date}</strong> ({b.booking_time})
                     {" • "}HP: <strong>{b.phone}</strong>
+                    {b.test_location && (
+                      <span className="inline-flex items-center gap-1 ml-2 text-red-700 font-semibold">
+                        <MapPin className="w-3 h-3" />
+                        {b.test_location}
+                      </span>
+                    )}
                   </div>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
@@ -257,6 +278,120 @@ export default function AdminNotifikasi({
                 </div>
               </div>
             ))}
+          </div>
+        </div>
+      )}
+
+      {/* Notifikasi Booking Servis Pending */}
+      {pendingServiceBookings.length > 0 && onUpdateServiceStatus && (
+        <div className="bg-white p-6 rounded-2xl border border-red-200 space-y-4">
+          <div className="flex items-center gap-2">
+            <Wrench className="w-4 h-4 text-red-600" />
+            <h3 className="font-bold text-sm text-slate-900">
+              Notifikasi Booking Servis Baru ({pendingServiceBookings.length})
+            </h3>
+          </div>
+
+          <div className="space-y-3">
+            {pendingServiceBookings.map((sb) => (
+              <div
+                key={sb.id}
+                className="p-4 rounded-xl bg-red-50/40 border border-red-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
+              >
+                <div className="space-y-1">
+                  <div className="font-bold text-slate-900">
+                    {sb.customer_name} • {sb.vehicle_type}
+                  </div>
+                  <div className="text-slate-600">
+                    Jadwal:{" "}
+                    <strong>
+                      {sb.service_day ? `${sb.service_day}, ` : ""}
+                      {sb.service_date}
+                    </strong>{" "}
+                    ({sb.service_time} WIB) • KM:{" "}
+                    <strong>
+                      {Number(sb.current_km || 0).toLocaleString("id-ID")} km
+                    </strong>{" "}
+                    • Telp: <strong>{sb.phone}</strong>
+                  </div>
+                  {sb.complaint && (
+                    <div className="text-slate-600">
+                      Keluhan: <strong>{sb.complaint}</strong>
+                    </div>
+                  )}
+                  {sb.voucher_code && (
+                    <div className="text-amber-800 font-semibold">
+                      Voucher: {sb.voucher_title || sb.voucher_code} (
+                      {sb.voucher_code})
+                    </div>
+                  )}
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onUpdateServiceStatus(
+                        sb.id,
+                        "Confirmed",
+                        "Jadwal servis dikonfirmasi oleh Admin.",
+                      )
+                    }
+                    className="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold transition"
+                  >
+                    Setujui
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onUpdateServiceStatus(
+                        sb.id,
+                        "Rejected",
+                        "Jadwal servis ditolak oleh Admin.",
+                      )
+                    }
+                    className="px-3.5 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-red-50 hover:text-red-600 text-slate-700 font-semibold transition"
+                  >
+                    Tolak
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Notifikasi Claim Voucher Terbaru */}
+      {voucherClaims.filter((c) => !c.admin_read).length > 0 && (
+        <div className="bg-white p-6 rounded-2xl border border-emerald-200 space-y-3">
+          <div className="flex items-center gap-2">
+            <Ticket className="w-4 h-4 text-emerald-600" />
+            <h3 className="font-bold text-sm text-slate-900">
+              Klaim Voucher Pelanggan Baru (
+              {voucherClaims.filter((c) => !c.admin_read).length})
+            </h3>
+          </div>
+          <div className="space-y-2">
+            {voucherClaims
+              .filter((c) => !c.admin_read)
+              .slice(0, 5)
+              .map((c) => (
+                <div
+                  key={c.id}
+                  className="p-3 rounded-xl bg-emerald-50/50 border border-emerald-200 text-xs flex flex-wrap items-center justify-between gap-2"
+                >
+                  <div>
+                    <strong>{c.customer_name}</strong> mengklaim voucher{" "}
+                    <strong>{c.voucher_title}</strong> ({c.voucher_code}) •
+                    Kode Klaim:{" "}
+                    <span className="font-mono font-bold text-red-600">
+                      {c.claim_code}
+                    </span>
+                  </div>
+                  <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[11px]">
+                    {c.status}
+                  </span>
+                </div>
+              ))}
           </div>
         </div>
       )}

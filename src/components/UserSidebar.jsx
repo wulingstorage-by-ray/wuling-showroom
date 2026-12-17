@@ -6,6 +6,8 @@ import {
   Boxes,
   ShoppingBag,
   Calendar,
+  ClipboardList,
+  Ticket,
   FileDown,
   MessageCircle,
   Bell,
@@ -23,6 +25,8 @@ export default function UserSidebar({
   currentUser,
   unreadRepliesCount = 0,
   userBookingsCount = 0,
+  userServiceBookingsCount = 0,
+  activeVouchersCount = 0,
   myRequestsCount = 0,
   handleLogout,
 }) {
@@ -191,6 +195,26 @@ export default function UserSidebar({
 
               <button
                 type="button"
+                onClick={() => switchTab("booking-servis")}
+                className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition ${
+                  activeTab === "booking-servis"
+                    ? "bg-red-50 text-red-600"
+                    : "text-slate-600 hover:bg-stone-100 hover:text-slate-900"
+                }`}
+              >
+                <span className="flex items-center gap-3">
+                  <ClipboardList className="w-4 h-4 shrink-0" />
+                  <span>Booking Servis</span>
+                </span>
+                {userServiceBookingsCount > 0 && (
+                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-medium">
+                    {userServiceBookingsCount}
+                  </span>
+                )}
+              </button>
+
+              <button
+                type="button"
                 onClick={() => switchTab("test-drive")}
                 className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition ${
                   activeTab === "test-drive"
@@ -205,6 +229,26 @@ export default function UserSidebar({
                 {userBookingsCount > 0 && (
                   <span className="text-[10px] px-2 py-0.5 rounded-full bg-red-600 text-white font-bold">
                     {userBookingsCount}
+                  </span>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => switchTab("kupon-voucher")}
+                className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition ${
+                  activeTab === "kupon-voucher"
+                    ? "bg-red-50 text-red-600"
+                    : "text-slate-600 hover:bg-stone-100 hover:text-slate-900"
+                }`}
+              >
+                <span className="flex items-center gap-3">
+                  <Ticket className="w-4 h-4 shrink-0" />
+                  <span>Kupon &amp; Voucher</span>
+                </span>
+                {activeVouchersCount > 0 && (
+                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500 text-white font-bold">
+                    {activeVouchersCount}
                   </span>
                 )}
               </button>

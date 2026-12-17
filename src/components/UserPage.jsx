@@ -29,6 +29,8 @@ import {
   FileDown,
   Copy,
   Check,
+  MapPin,
+  Ticket,
 } from "lucide-react";
 import {
   supabase,
@@ -37,8 +39,21 @@ import {
 } from "../lib/supabaseClient";
 import { INITIAL_SPAREPARTS } from "./admin/adminData";
 import { INITIAL_CONTACTS, normalizeContact } from "../lib/contactsData";
+import {
+  INITIAL_TEST_DRIVE_LOCATIONS,
+  INITIAL_VOUCHERS,
+  SERVICE_BOOKINGS_STORAGE_KEY,
+  SERVICE_BOOKINGS_EVENT,
+  VOUCHER_CLAIMS_STORAGE_KEY,
+  VOUCHER_CLAIMS_EVENT,
+  generateClaimCode,
+  loadLocalList,
+  saveLocalList,
+} from "../lib/serviceVoucherData";
 import UserSidebar from "./UserSidebar";
 import UserBrochureSection from "./UserBrochureSection";
+import UserServiceBookingSection from "./UserServiceBookingSection";
+import UserVoucherSection from "./UserVoucherSection";
 import { getOfficialBrochureAsset } from "../lib/brochureAssets";
 import ModalPortal from "./ModalPortal";
 import {
@@ -53,6 +68,9 @@ export default function UserPage({
   cars,
   bookings,
   contacts = INITIAL_CONTACTS,
+  testDriveLocations = INITIAL_TEST_DRIVE_LOCATIONS,
+  vouchers = INITIAL_VOUCHERS,
+  onVoucherClaimed,
   currentUser,
   handleLogout,
   onCreateBooking,
@@ -67,6 +85,20 @@ export default function UserPage({
     isSupabaseConfigured ? [] : INITIAL_SPAREPARTS,
   );
   const [myRequests, setMyRequests] = useState([]);
+  const [serviceBookings, setServiceBookings] = useState(() => {
+    const email = (currentUser?.email || "").toLowerCase();
+    return loadLocalList(SERVICE_BOOKINGS_STORAGE_KEY, []).filter(
+      (s) => !email || (s.customer_email || "").toLowerCase() === email,
+    );
+  });
+  const [voucherClaims, setVoucherClaims] = useState(() => {
+    const email = (currentUser?.email || "").toLowerCase();
+    return loadLocalList(VOUCHER_CLAIMS_STORAGE_KEY, []).filter(
+      (c) => !email || (c.customer_email || "").toLowerCase() === email,
+    );
+  });
+  const [preselectedServiceVoucher, setPreselectedServiceVoucher] =
+    useState("");
   const [readBookingIds, setReadBookingIds] = useState(() => {
     try {
       const saved = localStorage.getItem(
@@ -108,12 +140,19 @@ export default function UserPage({
   // Modal Interaktif Detail Sparepart
   const [selectedPart, setSelectedPart] = useState(null);
 
+  const activeTestLocations = testDriveLocations.filter(
+    (loc) => loc.is_active !== false,
+  );
+  const selectableTestLocations =
+    activeTestLocations.length > 0 ? activeTestLocations : testDriveLocations;
+
   // Form Test Drive
   const [bookingForm, setBookingForm] = useState({
     car_name: cars[0]?.name || "Wuling Air ev Long Range",
     phone: "",
     booking_date: "",
     booking_time: "10:00",
+    test_location: selectableTestLocations[0]?.name || "",
   });
 
   // Form Pengajuan Barang Customer
@@ -122,6 +161,7 @@ export default function UserPage({
     item_name: "",
     quantity: 1,
     payment_method: "Cash",
+    voucher_code: "",
     customer_note: "",
   });
 
@@ -139,12 +179,43 @@ export default function UserPage({
         }
 
         if (currentUser?.email) {
-          const { data: reqData } = await supabase
-            .from("item_requests")
-            .select("*")
-            .eq("customer_email", currentUser.email)
-            .order("id", { ascending: false });
-          if (reqData) setMyRequests(reqData);
+          const lowerEmail = currentUser.email.toLowerCase();
+          const [reqRes, srvRes, claimRes] = await Promise.all([
+            supabase
+              .from("item_requests")
+              .select("*")
+              .eq("customer_email", currentUser.email)
+              .order("id", { ascending: false }),
+            supabase
+              .from("service_bookings")
+              .select("*")
+              .eq("customer_email", currentUser.email)
+              .order("id", { ascending: false }),
+            supabase
+              .from("voucher_claims")
+              .select("*")
+              .eq("customer_email", currentUser.email)
+              .order("id", { ascending: false }),
+          ]);
+          if (reqRes.data) setMyRequests(reqRes.data);
+          if (!srvRes.error && srvRes.data) {
+            setServiceBookings(srvRes.data);
+          } else {
+            setServiceBookings(
+              loadLocalList(SERVICE_BOOKINGS_STORAGE_KEY, []).filter(
+                (s) => (s.customer_email || "").toLowerCase() === lowerEmail,
+              ),
+            );
+          }
+          if (!claimRes.error && claimRes.data) {
+            setVoucherClaims(claimRes.data);
+          } else {
+            setVoucherClaims(
+              loadLocalList(VOUCHER_CLAIMS_STORAGE_KEY, []).filter(
+                (c) => (c.customer_email || "").toLowerCase() === lowerEmail,
+              ),
+            );
+          }
         }
       } catch (err) {
         console.error("Gagal memuat data customer:", err);
@@ -202,6 +273,26 @@ export default function UserPage({
           }
         },
       )
+      .on(
+        "postgres_changes",
+        { event: "UPDATE", schema: "public", table: "service_bookings" },
+        (payload) => {
+          const updated = payload.new;
+          if (!updated || (updated.customer_email || "").toLowerCase() !== lowerEmail) {
+            return;
+          }
+          setServiceBookings((prev) =>
+            prev.some((s) => s.id === updated.id)
+              ? prev.map((s) => (s.id === updated.id ? updated : s))
+              : [updated, ...prev],
+          );
+          if (updated.status !== "Pending" && showToast) {
+            showToast(
+              `Update Booking Servis: ${updated.vehicle_type} (${updated.status})!`,
+            );
+          }
+        },
+      )
       .subscribe();
 
     return () => {
@@ -216,6 +307,18 @@ export default function UserPage({
     }
   }, [cars, bookingForm.car_name]);
 
+  useEffect(() => {
+    if (
+      selectableTestLocations.length > 0 &&
+      !selectableTestLocations.some((l) => l.name === bookingForm.test_location)
+    ) {
+      setBookingForm((prev) => ({
+        ...prev,
+        test_location: selectableTestLocations[0].name,
+      }));
+    }
+  }, [selectableTestLocations, bookingForm.test_location]);
+
   const switchTab = (tab) => {
     setActiveTab(tab);
     if (typeof window !== "undefined" && window.innerWidth < 1024) {
@@ -226,6 +329,8 @@ export default function UserPage({
       tab === "sparepart" ||
       tab === "cek-stok" ||
       tab === "pengajuan" ||
+      tab === "booking-servis" ||
+      tab === "kupon-voucher" ||
       tab === "notifikasi"
     ) {
       fetchUserResources({ showSkeleton: true });
@@ -274,6 +379,19 @@ export default function UserPage({
       ? `Kredit (DP ${creditConfig.dpPercent}% • ${creditConfig.tenorMonths} Bln • ${formatRupiah(calculateMonthlyInstallment(totalOrderPrice))}/bln)`
       : orderForm.payment_method;
 
+    const selectedClaim = orderForm.voucher_code
+      ? voucherClaims.find(
+          (c) =>
+            String(c.claim_code).toUpperCase() ===
+              orderForm.voucher_code.toUpperCase() &&
+            c.status === "Tersedia",
+        )
+      : null;
+
+    const noteWithVoucher = selectedClaim
+      ? `[Kupon: ${selectedClaim.voucher_code} / ${selectedClaim.claim_code} - ${selectedClaim.discount_label || selectedClaim.voucher_title}]${orderForm.customer_note ? ` ${orderForm.customer_note}` : ""}`
+      : orderForm.customer_note;
+
     let savedReq = {
       id: Date.now(),
       created_at: new Date().toISOString(),
@@ -290,7 +408,7 @@ export default function UserPage({
       unit_price: Number(selectedOrderItem.price || 0),
       total_price: totalOrderPrice,
       payment_method: effectivePaymentMethod,
-      customer_note: orderForm.customer_note,
+      customer_note: noteWithVoucher,
       status: "Pending",
       admin_reply: "",
       admin_read: false,
@@ -303,7 +421,7 @@ export default function UserPage({
         p_item_id: Number(selectedOrderItem.id),
         p_quantity: qty,
         p_payment_method: effectivePaymentMethod,
-        p_customer_note: orderForm.customer_note || "",
+        p_customer_note: noteWithVoucher || "",
         p_customer_name: currentUser?.name || "",
       });
 
@@ -312,6 +430,43 @@ export default function UserPage({
         return;
       }
       if (data) savedReq = data;
+
+      if (selectedClaim) {
+        await supabase
+          .from("voucher_claims")
+          .update({
+            status: "Digunakan",
+            used_in: `Pengajuan ${savedReq.item_name}`,
+          })
+          .eq("id", selectedClaim.id);
+      }
+    }
+
+    if (selectedClaim) {
+      const updatedClaims = voucherClaims.map((c) =>
+        String(c.id) === String(selectedClaim.id)
+          ? {
+              ...c,
+              status: "Digunakan",
+              used_in: `Pengajuan ${savedReq.item_name}`,
+            }
+          : c,
+      );
+      setVoucherClaims(updatedClaims);
+      const allLocalClaims = loadLocalList(VOUCHER_CLAIMS_STORAGE_KEY, []);
+      saveLocalList(
+        VOUCHER_CLAIMS_STORAGE_KEY,
+        VOUCHER_CLAIMS_EVENT,
+        allLocalClaims.map((c) =>
+          String(c.id) === String(selectedClaim.id)
+            ? {
+                ...c,
+                status: "Digunakan",
+                used_in: `Pengajuan ${savedReq.item_name}`,
+              }
+            : c,
+        ),
+      );
     }
 
     setMyRequests([savedReq, ...myRequests]);
@@ -320,10 +475,209 @@ export default function UserPage({
       item_name: "",
       quantity: 1,
       payment_method: "Cash",
+      voucher_code: "",
       customer_note: "",
     });
     showToast(
       `Pengajuan ${savedReq.item_name} (${savedReq.quantity} unit) terkirim ke Admin!`,
+    );
+  };
+
+  // Handler Booking Servis (Layanan Pelanggan 1-5)
+  const handleCreateServiceBooking = async ({
+    service_date,
+    service_day,
+    service_time,
+    vehicle_type,
+    current_km,
+    complaint,
+    phone,
+    voucher_code,
+    voucher_title,
+    claim_id,
+  }) => {
+    const payload = {
+      customer_name: currentUser?.name || "Customer Wuling",
+      customer_email: currentUser?.email || "customer@gmail.com",
+      phone,
+      vehicle_type,
+      current_km,
+      complaint: complaint || "",
+      service_date,
+      service_day: service_day || "",
+      service_time,
+      voucher_code: voucher_code || "",
+      voucher_title: voucher_title || "",
+      status: "Pending",
+      admin_reply: "",
+      admin_read: false,
+      customer_read: true,
+    };
+
+    let created = {
+      id: Date.now(),
+      created_at: new Date().toISOString(),
+      ...payload,
+    };
+
+    if (isSupabaseConfigured) {
+      const { data, error } = await supabase
+        .from("service_bookings")
+        .insert([payload])
+        .select()
+        .single();
+      if (!error && data) {
+        created = data;
+      }
+
+      if (claim_id && typeof claim_id === "number") {
+        await supabase
+          .from("voucher_claims")
+          .update({
+            status: "Digunakan",
+            used_in: `Booking Servis ${vehicle_type}`,
+          })
+          .eq("id", claim_id);
+      }
+    }
+
+    const nextServices = [created, ...serviceBookings];
+    setServiceBookings(nextServices);
+    const allLocalServices = loadLocalList(SERVICE_BOOKINGS_STORAGE_KEY, []);
+    saveLocalList(SERVICE_BOOKINGS_STORAGE_KEY, SERVICE_BOOKINGS_EVENT, [
+      created,
+      ...allLocalServices.filter((s) => String(s.id) !== String(created.id)),
+    ]);
+
+    if (claim_id) {
+      const markClaim = (list) =>
+        list.map((c) =>
+          String(c.id) === String(claim_id)
+            ? {
+                ...c,
+                status: "Digunakan",
+                used_in: `Booking Servis ${vehicle_type}`,
+              }
+            : c,
+        );
+      setVoucherClaims(markClaim);
+      saveLocalList(
+        VOUCHER_CLAIMS_STORAGE_KEY,
+        VOUCHER_CLAIMS_EVENT,
+        markClaim(loadLocalList(VOUCHER_CLAIMS_STORAGE_KEY, [])),
+      );
+    }
+    setPreselectedServiceVoucher("");
+
+    showToast(`Booking Servis ${vehicle_type} (${service_date}) berhasil dikirim!`);
+    return true;
+  };
+
+  // Handler Claim Voucher (Opsi Kupon, Claim Voucher)
+  const handleClaimVoucher = async (rawCode, voucherObj = null) => {
+    const code = String(rawCode || "").trim().toUpperCase();
+    const targetVoucher =
+      voucherObj ||
+      vouchers.find((v) => String(v.code).toUpperCase() === code);
+
+    if (!targetVoucher || targetVoucher.is_active === false) {
+      showToast(
+        `Kode kupon "${code}" tidak ditemukan atau sudah tidak aktif.`,
+        "error",
+      );
+      return false;
+    }
+
+    const alreadyClaimed = voucherClaims.some(
+      (c) =>
+        String(c.voucher_code).toUpperCase() ===
+        String(targetVoucher.code).toUpperCase(),
+    );
+    if (alreadyClaimed) {
+      showToast(`Voucher ${targetVoucher.code} sudah pernah Anda klaim.`, "error");
+      return false;
+    }
+
+    const remaining =
+      Number(targetVoucher.quota || 0) - Number(targetVoucher.claimed_count || 0);
+    if (remaining <= 0) {
+      showToast(`Kuota voucher ${targetVoucher.code} sudah habis.`, "error");
+      return false;
+    }
+
+    const claimPayload = {
+      voucher_id: typeof targetVoucher.id === "number" ? targetVoucher.id : null,
+      voucher_code: targetVoucher.code,
+      voucher_title: targetVoucher.title,
+      discount_label: targetVoucher.discount_label || "",
+      customer_name: currentUser?.name || "Customer Wuling",
+      customer_email: currentUser?.email || "customer@gmail.com",
+      phone: bookingForm.phone || "",
+      claim_code: generateClaimCode(targetVoucher.code),
+      status: "Tersedia",
+      used_in: "",
+      admin_read: false,
+    };
+
+    let createdClaim = {
+      id: Date.now(),
+      claimed_at: new Date().toISOString(),
+      ...claimPayload,
+    };
+
+    if (isSupabaseConfigured) {
+      const { data, error } = await supabase
+        .from("voucher_claims")
+        .insert([claimPayload])
+        .select()
+        .single();
+      if (!error && data) {
+        createdClaim = data;
+      }
+
+      if (typeof targetVoucher.id === "number") {
+        await supabase
+          .from("vouchers")
+          .update({
+            claimed_count: Number(targetVoucher.claimed_count || 0) + 1,
+          })
+          .eq("id", targetVoucher.id);
+      }
+    }
+
+    setVoucherClaims((prev) => [createdClaim, ...prev]);
+    const allLocalClaims = loadLocalList(VOUCHER_CLAIMS_STORAGE_KEY, []);
+    saveLocalList(VOUCHER_CLAIMS_STORAGE_KEY, VOUCHER_CLAIMS_EVENT, [
+      createdClaim,
+      ...allLocalClaims.filter(
+        (c) => String(c.id) !== String(createdClaim.id),
+      ),
+    ]);
+    onVoucherClaimed?.(targetVoucher.id);
+
+    showToast(
+      `Voucher ${targetVoucher.code} berhasil diklaim! Kode: ${createdClaim.claim_code}`,
+    );
+    return true;
+  };
+
+  const handleMarkServiceRead = async (serviceId) => {
+    if (isSupabaseConfigured && typeof serviceId === "number") {
+      await supabase
+        .from("service_bookings")
+        .update({ customer_read: true })
+        .eq("id", serviceId);
+    }
+    setServiceBookings((prev) =>
+      prev.map((s) => (s.id === serviceId ? { ...s, customer_read: true } : s)),
+    );
+    const localList = loadLocalList(SERVICE_BOOKINGS_STORAGE_KEY, []);
+    saveLocalList(
+      SERVICE_BOOKINGS_STORAGE_KEY,
+      SERVICE_BOOKINGS_EVENT,
+      localList.map((s) =>
+        s.id === serviceId ? { ...s, customer_read: true } : s,
+      ),
     );
   };
 
@@ -364,13 +718,21 @@ export default function UserPage({
 
   const repliedRequests = myRequests.filter((r) => r.status !== "Pending");
   const decidedBookings = userBookings.filter((b) => b.status !== "Pending");
+  const decidedServiceBookings = serviceBookings.filter(
+    (s) => s.status !== "Pending",
+  );
 
   const unreadRequestReplies = repliedRequests.filter((r) => !r.customer_read);
   const unreadBookingUpdates = decidedBookings.filter(
     (b) => !readBookingIds.includes(b.id),
   );
+  const unreadServiceUpdates = decidedServiceBookings.filter(
+    (s) => !s.customer_read,
+  );
   const unreadRepliesCount =
-    unreadRequestReplies.length + unreadBookingUpdates.length;
+    unreadRequestReplies.length +
+    unreadBookingUpdates.length +
+    unreadServiceUpdates.length;
 
   const handleMarkAllUserRead = async () => {
     if (isSupabaseConfigured && unreadRequestReplies.length > 0) {
@@ -381,9 +743,22 @@ export default function UserPage({
         .neq("status", "Pending")
         .eq("customer_read", false);
     }
+    if (isSupabaseConfigured && unreadServiceUpdates.length > 0) {
+      await supabase
+        .from("service_bookings")
+        .update({ customer_read: true })
+        .eq("customer_email", currentUser?.email || "")
+        .neq("status", "Pending")
+        .eq("customer_read", false);
+    }
     setMyRequests((prev) =>
       prev.map((r) =>
         r.status !== "Pending" ? { ...r, customer_read: true } : r,
+      ),
+    );
+    setServiceBookings((prev) =>
+      prev.map((s) =>
+        s.status !== "Pending" ? { ...s, customer_read: true } : s,
       ),
     );
     const mergedBookingIds = Array.from(
@@ -452,9 +827,14 @@ export default function UserPage({
     e.preventDefault();
     const targetCarName = fromModal ? selectedCar?.name : bookingForm.car_name;
 
-    if (!targetCarName || !bookingForm.phone || !bookingForm.booking_date) {
+    if (
+      !targetCarName ||
+      !bookingForm.phone ||
+      !bookingForm.booking_date ||
+      !bookingForm.test_location
+    ) {
       showToast(
-        "Mohon lengkapi unit mobil, nomor WhatsApp, dan tanggal!",
+        "Mohon lengkapi unit mobil, lokasi test drive, nomor WhatsApp, dan tanggal!",
         "error",
       );
       return;
@@ -465,6 +845,7 @@ export default function UserPage({
       phone: bookingForm.phone,
       booking_date: bookingForm.booking_date,
       booking_time: bookingForm.booking_time,
+      test_location: bookingForm.test_location,
     });
 
     setBookingForm((prev) => ({
@@ -472,6 +853,7 @@ export default function UserPage({
       phone: "",
       booking_date: "",
       booking_time: "10:00",
+      test_location: selectableTestLocations[0]?.name || "",
     }));
 
     if (fromModal) {
@@ -491,7 +873,9 @@ export default function UserPage({
     if (activeTab === "sparepart") return "Katalog Sparepart Resmi";
     if (activeTab === "cek-stok") return "Cek Stok Gudang";
     if (activeTab === "pengajuan") return "Pengajuan Permintaan Barang";
+    if (activeTab === "booking-servis") return "Booking Servis Kendaraan";
     if (activeTab === "test-drive") return "Reservasi Test Drive";
+    if (activeTab === "kupon-voucher") return "Opsi Kupon & Claim Voucher";
     if (activeTab === "brosur") return "Download E-Brosur Wuling";
     if (activeTab === "kontak") return "Kontak WhatsApp CS";
     if (activeTab === "notifikasi") return "Notifikasi Saya";
@@ -508,6 +892,10 @@ export default function UserPage({
         currentUser={currentUser}
         unreadRepliesCount={unreadRepliesCount}
         userBookingsCount={userBookings.length}
+        userServiceBookingsCount={serviceBookings.length}
+        activeVouchersCount={
+          voucherClaims.filter((c) => c.status === "Tersedia").length
+        }
         myRequestsCount={myRequests.length}
         handleLogout={handleLogout}
       />
@@ -1395,6 +1783,51 @@ export default function UserPage({
                     })()
                   ))}
 
+                {/* Opsi Kupon / Claim Voucher */}
+                <div className="p-3.5 rounded-xl bg-amber-50/70 border border-amber-200 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-amber-900 flex items-center gap-1.5">
+                      <Ticket className="w-3.5 h-3.5 text-red-600" />
+                      <span>Pakai Kupon / Voucher (Opsional)</span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => switchTab("kupon-voucher")}
+                      className="text-[11px] font-bold text-red-600 hover:underline"
+                    >
+                      Claim Voucher →
+                    </button>
+                  </div>
+                  {voucherClaims.filter((c) => c.status === "Tersedia").length >
+                  0 ? (
+                    <select
+                      value={orderForm.voucher_code || ""}
+                      onChange={(e) =>
+                        setOrderForm({
+                          ...orderForm,
+                          voucher_code: e.target.value,
+                        })
+                      }
+                      className="w-full px-3 py-2 rounded-xl bg-white border border-amber-300 text-xs font-medium"
+                    >
+                      <option value="">-- Tidak menggunakan voucher --</option>
+                      {voucherClaims
+                        .filter((c) => c.status === "Tersedia")
+                        .map((claim) => (
+                          <option key={claim.id} value={claim.claim_code}>
+                            [{claim.claim_code}] {claim.voucher_title} (
+                            {claim.discount_label || claim.voucher_code})
+                          </option>
+                        ))}
+                    </select>
+                  ) : (
+                    <p className="text-[11px] text-amber-800">
+                      Belum ada voucher aktif. Klik <strong>Claim Voucher</strong>{" "}
+                      untuk mengambil kupon potongan harga.
+                    </p>
+                  )}
+                </div>
+
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1.5">
                     Catatan Tambahan (Opsional)
@@ -1541,7 +1974,9 @@ export default function UserPage({
               </div>
             </div>
 
-            {repliedRequests.length === 0 && decidedBookings.length === 0 ? (
+            {repliedRequests.length === 0 &&
+            decidedBookings.length === 0 &&
+            decidedServiceBookings.length === 0 ? (
               <div className="bg-white p-10 rounded-2xl border border-dashed border-slate-200 text-center space-y-2">
                 <Bell className="w-8 h-8 text-slate-400 mx-auto" />
                 <p className="text-xs font-semibold text-slate-700">
@@ -1552,7 +1987,8 @@ export default function UserPage({
               (() => {
                 const q = userNotifSearch.trim().toLowerCase();
                 const filteredBookings =
-                  userNotifTypeFilter === "Pengajuan"
+                  userNotifTypeFilter === "Pengajuan" ||
+                  userNotifTypeFilter === "Booking Servis"
                     ? []
                     : decidedBookings.filter((b) => {
                         if (
@@ -1564,6 +2000,7 @@ export default function UserPage({
                         if (!q) return true;
                         return [
                           b.car_name,
+                          b.test_location,
                           b.status,
                           b.booking_date,
                           b.booking_time,
@@ -1573,8 +2010,34 @@ export default function UserPage({
                           .some((v) => String(v).toLowerCase().includes(q));
                       });
 
-                const filteredRequests =
+                const filteredServiceNotifs =
+                  userNotifTypeFilter === "Pengajuan" ||
                   userNotifTypeFilter === "Test Drive"
+                    ? []
+                    : decidedServiceBookings.filter((sb) => {
+                        if (
+                          userNotifTypeFilter === "Belum Dibaca" &&
+                          sb.customer_read
+                        ) {
+                          return false;
+                        }
+                        if (!q) return true;
+                        return [
+                          sb.vehicle_type,
+                          sb.service_date,
+                          sb.service_day,
+                          sb.status,
+                          sb.admin_reply,
+                          "servis",
+                          "booking servis",
+                        ]
+                          .filter(Boolean)
+                          .some((v) => String(v).toLowerCase().includes(q));
+                      });
+
+                const filteredRequests =
+                  userNotifTypeFilter === "Test Drive" ||
+                  userNotifTypeFilter === "Booking Servis"
                     ? []
                     : repliedRequests.filter((req) => {
                         if (
@@ -1597,7 +2060,9 @@ export default function UserPage({
                       });
 
                 const hasAnyMatched =
-                  filteredBookings.length > 0 || filteredRequests.length > 0;
+                  filteredBookings.length > 0 ||
+                  filteredServiceNotifs.length > 0 ||
+                  filteredRequests.length > 0;
 
                 return (
                   <div className="space-y-4">
@@ -1630,6 +2095,7 @@ export default function UserPage({
                             "Semua",
                             "Belum Dibaca",
                             "Pengajuan",
+                            "Booking Servis",
                             "Test Drive",
                           ].map((f) => (
                             <button
@@ -1649,7 +2115,9 @@ export default function UserPage({
                         <span className="text-[11px] text-slate-500">
                           Menampilkan{" "}
                           <strong>
-                            {filteredBookings.length + filteredRequests.length}
+                            {filteredBookings.length +
+                              filteredServiceNotifs.length +
+                              filteredRequests.length}
                           </strong>{" "}
                           notifikasi
                         </span>
@@ -1700,7 +2168,11 @@ export default function UserPage({
                                 Pengajuan Test Drive unit{" "}
                                 <strong>{b.car_name}</strong> pada tanggal{" "}
                                 <strong>{b.booking_date}</strong> (
-                                {b.booking_time}) telah{" "}
+                                {b.booking_time})
+                                {b.test_location
+                                  ? ` di ${b.test_location}`
+                                  : ""}{" "}
+                                telah{" "}
                                 <strong>
                                   {isApproved ? "dikonfirmasi" : "ditolak"}
                                 </strong>{" "}
@@ -1716,6 +2188,74 @@ export default function UserPage({
                                   <button
                                     type="button"
                                     onClick={() => handleMarkBookingRead(b.id)}
+                                    className="px-3.5 py-1.5 rounded-xl bg-slate-900 hover:bg-red-600 text-white text-xs font-semibold transition"
+                                  >
+                                    Tandai Sudah Dibaca
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
+
+                        {filteredServiceNotifs.map((sb) => {
+                          const isConfirmed =
+                            sb.status === "Confirmed" ||
+                            sb.status === "Completed";
+                          return (
+                            <div
+                              key={`service-${sb.id}`}
+                              className={`bg-white p-6 rounded-2xl border space-y-2 ${
+                                !sb.customer_read
+                                  ? "border-red-300 shadow-xs"
+                                  : "border-slate-200"
+                              }`}
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <h3 className="font-bold text-sm text-slate-900 flex items-center gap-2">
+                                  <Wrench className="w-4 h-4 text-red-600" />
+                                  <span>
+                                    Booking Servis{" "}
+                                    {sb.status === "Completed"
+                                      ? "Selesai"
+                                      : isConfirmed
+                                        ? "Dikonfirmasi"
+                                        : "Ditolak"}
+                                  </span>
+                                </h3>
+                                <span
+                                  className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                                    isConfirmed
+                                      ? "bg-emerald-50 text-emerald-700"
+                                      : "bg-red-50 text-red-700"
+                                  }`}
+                                >
+                                  {sb.status}
+                                </span>
+                              </div>
+                              <p className="text-xs text-slate-700">
+                                Booking servis kendaraan{" "}
+                                <strong>{sb.vehicle_type}</strong> pada{" "}
+                                <strong>
+                                  {sb.service_day ? `${sb.service_day}, ` : ""}
+                                  {sb.service_date}
+                                </strong>{" "}
+                                ({sb.service_time} WIB) telah berstatus{" "}
+                                <strong>{sb.status}</strong>.{" "}
+                                {sb.admin_reply
+                                  ? `Catatan Admin: ${sb.admin_reply}`
+                                  : ""}
+                              </p>
+                              <div className="pt-2">
+                                {sb.customer_read ? (
+                                  <span className="px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-bold inline-flex items-center gap-1">
+                                    <CheckCheck className="w-3.5 h-3.5" />
+                                    <span>Sudah Dibaca</span>
+                                  </span>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleMarkServiceRead(sb.id)}
                                     className="px-3.5 py-1.5 rounded-xl bg-slate-900 hover:bg-red-600 text-white text-xs font-semibold transition"
                                   >
                                     Tandai Sudah Dibaca
@@ -1838,6 +2378,44 @@ export default function UserPage({
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    Pilih Lokasi Test Drive
+                  </label>
+                  <div className="relative">
+                    <MapPin className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <select
+                      required
+                      value={bookingForm.test_location}
+                      onChange={(e) =>
+                        setBookingForm({
+                          ...bookingForm,
+                          test_location: e.target.value,
+                        })
+                      }
+                      className="w-full pl-9 pr-3.5 py-2.5 rounded-xl bg-stone-50 border border-slate-300 text-xs font-medium focus:outline-none focus:border-red-600 focus:bg-white"
+                    >
+                      {selectableTestLocations.map((loc) => (
+                        <option key={loc.id} value={loc.name}>
+                          {loc.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  {(() => {
+                    const chosenLoc = selectableTestLocations.find(
+                      (l) => l.name === bookingForm.test_location,
+                    );
+                    if (!chosenLoc) return null;
+                    return (
+                      <p className="text-[11px] text-slate-500 mt-1.5 px-2.5 py-1.5 rounded-lg bg-stone-50 border border-slate-200">
+                        <strong>Alamat:</strong> {chosenLoc.address || "-"}{" "}
+                        {chosenLoc.hours ? `• ${chosenLoc.hours}` : ""}
+                      </p>
+                    );
+                  })()}
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
                     Nomor WhatsApp Aktif
                   </label>
                   <div className="relative">
@@ -1947,6 +2525,12 @@ export default function UserPage({
                             <Phone className="w-3.5 h-3.5 text-slate-400" />
                             {b.phone}
                           </span>
+                          {b.test_location && (
+                            <span className="flex items-center gap-1 text-red-700 font-medium">
+                              <MapPin className="w-3.5 h-3.5 text-red-600 shrink-0" />
+                              {b.test_location}
+                            </span>
+                          )}
                         </div>
                       </div>
 
@@ -2309,6 +2893,41 @@ export default function UserPage({
             </section>
           );
         })()}
+
+        {/* TAB: BOOKING SERVIS (LAYANAN PELANGGAN 1-5) */}
+        {activeTab === "booking-servis" && (
+          <UserServiceBookingSection
+            key={preselectedServiceVoucher || "service-booking"}
+            cars={cars}
+            serviceBookings={serviceBookings}
+            availableClaims={voucherClaims}
+            onCreateServiceBooking={handleCreateServiceBooking}
+            onOpenVoucherTab={() => switchTab("kupon-voucher")}
+            preselectedVoucherCode={preselectedServiceVoucher}
+            showToast={showToast}
+          />
+        )}
+
+        {/* TAB: OPSI KUPON & CLAIM VOUCHER (LAYANAN PELANGGAN 6) */}
+        {activeTab === "kupon-voucher" && (
+          <UserVoucherSection
+            vouchers={vouchers}
+            myClaims={voucherClaims}
+            onClaimVoucher={handleClaimVoucher}
+            onUseInService={(claim) => {
+              setPreselectedServiceVoucher(claim.claim_code);
+              switchTab("booking-servis");
+            }}
+            onUseInOrder={(claim) => {
+              setOrderForm((prev) => ({
+                ...prev,
+                voucher_code: claim.claim_code,
+              }));
+              switchTab("pengajuan");
+            }}
+            showToast={showToast}
+          />
+        )}
 
         {/* TAB 9: DOWNLOAD E-BROSUR WULING */}
         {activeTab === "brosur" && (
@@ -2700,6 +3319,28 @@ export default function UserPage({
                   onSubmit={(e) => handleFormSubmit(e, true)}
                   className="space-y-4"
                 >
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Lokasi Test Drive
+                    </label>
+                    <select
+                      required
+                      value={bookingForm.test_location}
+                      onChange={(e) =>
+                        setBookingForm({
+                          ...bookingForm,
+                          test_location: e.target.value,
+                        })
+                      }
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-medium bg-stone-50"
+                    >
+                      {selectableTestLocations.map((loc) => (
+                        <option key={loc.id} value={loc.name}>
+                          {loc.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 mb-1">
                       Nomor WhatsApp Aktif

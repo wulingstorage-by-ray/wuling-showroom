@@ -8,6 +8,8 @@ import {
   FileBarChart2,
   Phone,
   FileText,
+  ClipboardList,
+  Ticket,
   LogOut,
   ChevronDown,
   ChevronRight,
@@ -23,6 +25,8 @@ export default function AdminSidebar({
   totalCarUnits,
   totalSparepartUnits,
   unreadNotifCount,
+  pendingServiceCount = 0,
+  vouchersCount = 0,
   handleLogout,
 }) {
   const [isStokMenuOpen, setIsStokMenuOpen] = useState(true);
@@ -171,6 +175,46 @@ export default function AdminSidebar({
               >
                 <FileBarChart2 className="w-4 h-4 shrink-0" />
                 <span>Laporan Gudang</span>
+              </button>
+
+              {/* Booking Servis */}
+              <button
+                onClick={() => switchAdminTab("booking-servis")}
+                className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition ${
+                  adminTab === "booking-servis"
+                    ? "bg-red-50 text-red-600"
+                    : "text-slate-600 hover:bg-stone-100 hover:text-slate-900"
+                }`}
+              >
+                <span className="flex items-center gap-3">
+                  <ClipboardList className="w-4 h-4 shrink-0" />
+                  <span>Booking Servis</span>
+                </span>
+                {pendingServiceCount > 0 && (
+                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500 text-white font-bold">
+                    {pendingServiceCount}
+                  </span>
+                )}
+              </button>
+
+              {/* Kupon & Voucher */}
+              <button
+                onClick={() => switchAdminTab("kupon-voucher")}
+                className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition ${
+                  adminTab === "kupon-voucher"
+                    ? "bg-red-50 text-red-600"
+                    : "text-slate-600 hover:bg-stone-100 hover:text-slate-900"
+                }`}
+              >
+                <span className="flex items-center gap-3">
+                  <Ticket className="w-4 h-4 shrink-0" />
+                  <span>Kupon &amp; Voucher</span>
+                </span>
+                {vouchersCount > 0 && (
+                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
+                    {vouchersCount}
+                  </span>
+                )}
               </button>
 
               {/* Info Contact */}
