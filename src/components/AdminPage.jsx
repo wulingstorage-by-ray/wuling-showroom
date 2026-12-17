@@ -1013,6 +1013,8 @@ export default function AdminPage({
               <NotificationListSkeleton count={3} />
             ) : adminTab === "stok-mobil" ||
               adminTab === "stok-sparepart" ||
+              adminTab === "kupon-voucher" ||
+              adminTab === "booking-servis" ||
               adminTab === "laporan" ? (
               <TablePanelSkeleton rows={5} />
             ) : (

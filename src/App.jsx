@@ -782,9 +782,10 @@ export default function App() {
   const handleUpdateVoucher = async (vForm) => {
     const updated = normalizeVoucher(vForm);
     if (isSupabaseConfigured && typeof updated.id === "number") {
-      await supabase
+      const { error } = await supabase
         .from("vouchers")
         .update({
+          code: updated.code,
           title: updated.title,
           category: updated.category,
           discount_label: updated.discount_label,
@@ -794,6 +795,10 @@ export default function App() {
           is_active: updated.is_active,
         })
         .eq("id", updated.id);
+      if (error) {
+        showToast("Gagal memperbarui voucher: " + error.message, "error");
+        return false;
+      }
     }
     const next = vouchers.map((v) =>
       String(v.id) === String(updated.id) ? updated : v,
