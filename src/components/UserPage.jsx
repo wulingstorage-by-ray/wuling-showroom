@@ -365,7 +365,9 @@ export default function UserPage({
 
     if (qty > availableStock) {
       showToast(
-        `Jumlah permintaan melebihi stok tersedia. Stok saat ini: ${availableStock}.`,
+        orderForm.item_type === "Mobil"
+          ? `Maaf, jumlah permintaan unit melebihi ketersediaan stok showroom saat ini.`
+          : `Jumlah permintaan melebihi stok tersedia. Stok saat ini: ${availableStock}.`,
         "error",
       );
       return;
@@ -862,11 +864,6 @@ export default function UserPage({
     switchTab("test-drive");
   };
 
-  const totalShowroomUnits = cars.reduce(
-    (sum, c) => sum + Number(c.stock || 0),
-    0,
-  );
-
   const getPageTitle = () => {
     if (activeTab === "beranda") return "Beranda Showroom";
     if (activeTab === "mobil") return "Katalog Produk Mobil";
@@ -1078,10 +1075,10 @@ export default function UserPage({
                 <div className="lg:col-span-5 grid grid-cols-2 gap-2.5 sm:gap-3.5">
                   <div className="p-3.5 sm:p-4 rounded-2xl bg-white/10 border border-white/10 backdrop-blur-xs">
                     <span className="text-[10px] sm:text-[11px] text-slate-300 block">
-                      Unit Ready Showroom
+                      Ketersediaan Unit
                     </span>
                     <span className="text-lg sm:text-2xl font-bold text-white mt-1 block">
-                      {totalShowroomUnits} Unit
+                      Ready Stock
                     </span>
                     <span className="text-[10px] sm:text-[11px] text-emerald-300 mt-1 block">
                       Siap Test Drive & Kirim
@@ -1214,9 +1211,7 @@ export default function UserPage({
                               : "bg-slate-800 text-slate-200"
                           }`}
                         >
-                          {Number(car.stock) > 0
-                            ? `Tersedia: ${car.stock} Unit`
-                            : "Inden"}
+                          {Number(car.stock) > 0 ? "Tersedia" : "Inden"}
                         </span>
                       </div>
 
@@ -1333,8 +1328,16 @@ export default function UserPage({
                       <span className="absolute top-3 left-3 px-3 py-1 rounded-lg bg-white/95 text-slate-900 text-xs font-bold">
                         {car.badge}
                       </span>
-                      <span className="absolute bottom-3 right-3 px-3 py-1 rounded-lg bg-slate-900/85 text-white text-xs font-semibold">
-                        Stok Showroom: {car.stock} Unit
+                      <span
+                        className={`absolute bottom-3 right-3 px-3 py-1 rounded-lg text-xs font-semibold ${
+                          Number(car.stock) > 0
+                            ? "bg-emerald-600 text-white"
+                            : "bg-slate-900/85 text-white"
+                        }`}
+                      >
+                        {Number(car.stock) > 0
+                          ? "Tersedia di Showroom"
+                          : "Unit Inden"}
                       </span>
                     </div>
 
@@ -1596,7 +1599,7 @@ export default function UserPage({
                           >
                             {c.name} — {formatRupiah(c.price)} (
                             {Number(c.stock) > 0
-                              ? `Stok: ${c.stock} Unit`
+                              ? "Tersedia"
                               : "Inden / Habis"}
                             )
                           </option>
@@ -1661,10 +1664,13 @@ export default function UserPage({
                       </span>
                     </div>
                     <div className="flex items-center justify-between text-slate-500">
-                      <span>Stok Gudang Tersedia</span>
+                      <span>Ketersediaan Gudang</span>
                       <span className="font-bold text-emerald-700">
-                        {selectedOrderItem.stock}{" "}
-                        {orderForm.item_type === "Mobil" ? "Unit" : "Pcs"}
+                        {orderForm.item_type === "Mobil"
+                          ? Number(selectedOrderItem.stock) > 0
+                            ? "Tersedia"
+                            : "Inden"
+                          : `${selectedOrderItem.stock} Pcs`}
                       </span>
                     </div>
                     <div className="flex items-center justify-between pt-1.5 border-t border-slate-200">
@@ -2760,7 +2766,9 @@ export default function UserPage({
                             {formatRupiah(item.price)}
                           </span>
                           <span className="font-bold text-slate-900">
-                            Stok: {item.stock} {item.unit}
+                            {item.itemType === "Mobil"
+                              ? `Status: ${status}`
+                              : `Stok: ${item.stock} ${item.unit}`}
                           </span>
                         </div>
 
@@ -2848,7 +2856,9 @@ export default function UserPage({
                                 {formatRupiah(item.price)}
                               </td>
                               <td className="p-3.5 font-bold text-slate-900">
-                                {item.stock} {item.unit}
+                                {item.itemType === "Mobil"
+                                  ? status
+                                  : `${item.stock} ${item.unit}`}
                               </td>
                               <td className="p-3.5">
                                 <span
