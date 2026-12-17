@@ -32,9 +32,6 @@ export default function WelcomePage({
   const [featuredCarIndex, setFeaturedCarIndex] = useState(0);
   const [isAutoSlidePaused, setIsAutoSlidePaused] = useState(false);
 
-  // Filter galeri cepat di halaman Welcome
-  const [welcomeCategory, setWelcomeCategory] = useState("Semua");
-
   // Kalkulator Simulasi Kredit Interaktif untuk menarik minat pengunjung
   const [simCarName, setSimCarName] = useState(cars[0]?.name || "");
   const [simDpPercent, setSimDpPercent] = useState(20);
@@ -67,11 +64,6 @@ export default function WelcomePage({
   const activeLocations = testDriveLocations.filter(
     (l) => l.is_active !== false,
   );
-
-  const filteredWelcomeCars =
-    welcomeCategory === "Semua"
-      ? cars
-      : cars.filter((c) => c.category === welcomeCategory);
 
   const goPrevSlide = () => {
     if (!cars.length) return;
@@ -500,95 +492,8 @@ export default function WelcomePage({
           </div>
         </section>
 
-        {/* 3. PILIHAN UNIT UNGGULAN INTERAKTIF (TANPA ANGKA STOK) */}
-        <section className="max-w-6xl mx-auto px-4 sm:px-8 py-10 sm:py-12 space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-            <div>
-              <span className="text-xs font-bold uppercase tracking-wider text-red-600">
-                Line-Up Kendaraan Wuling
-              </span>
-              <h2 className="text-xl sm:text-2xl font-bold text-slate-900 mt-0.5">
-                Temukan Tipe Sesuai Kebutuhan Anda
-              </h2>
-            </div>
-
-            <div className="flex flex-wrap gap-2">
-              {["Semua", "Electric Vehicle", "SUV", "MPV"].map((cat) => (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => setWelcomeCategory(cat)}
-                  className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition ${
-                    welcomeCategory === cat
-                      ? "bg-red-600 text-white"
-                      : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-100"
-                  }`}
-                >
-                  {cat}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-5">
-            {filteredWelcomeCars.slice(0, 6).map((car) => (
-              <div
-                key={car.id}
-                className="group bg-white rounded-2xl border border-slate-200 hover:border-red-300 overflow-hidden shadow-xs hover:shadow-md transition flex flex-col justify-between"
-              >
-                <div>
-                  <div className="relative aspect-[16/10] bg-stone-100 overflow-hidden">
-                    <img
-                      src={car.image}
-                      alt={car.name}
-                      className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
-                    />
-                    <span className="absolute top-3 left-3 px-2.5 py-1 rounded-lg bg-white/95 text-slate-800 text-[11px] font-bold">
-                      {car.category}
-                    </span>
-                    <span
-                      className={`absolute bottom-3 right-3 px-2.5 py-1 rounded-lg text-[11px] font-bold ${
-                        Number(car.stock) > 0
-                          ? "bg-emerald-600 text-white"
-                          : "bg-amber-600 text-white"
-                      }`}
-                    >
-                      {Number(car.stock) > 0 ? "Ready" : "Inden"}
-                    </span>
-                  </div>
-
-                  <div className="p-5 space-y-1.5">
-                    <h3 className="font-bold text-base text-slate-900">
-                      {car.name}
-                    </h3>
-                    <p className="text-sm font-bold text-red-600">
-                      {formatRupiah(car.price)}
-                    </p>
-                    <p className="text-xs text-slate-600 line-clamp-2 leading-relaxed">
-                      {car.description}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="px-5 pb-5 pt-2 flex items-center justify-between gap-2 border-t border-slate-100 text-xs">
-                  <span className="text-slate-500 truncate">
-                    {car.range_or_engine}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={goCustomerAction}
-                    className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-red-600 text-white font-semibold shrink-0 transition"
-                  >
-                    Test Drive
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        {/* 4. LAYANAN PELANGGAN TERPADU & AJAKAN AKSI AKHIR */}
-        <section className="max-w-6xl mx-auto px-4 sm:px-8 pb-12 space-y-8">
+        {/* 3. LAYANAN PELANGGAN TERPADU & AJAKAN AKSI AKHIR */}
+        <section className="max-w-6xl mx-auto px-4 sm:px-8 py-10 sm:py-12 space-y-8">
           <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="bg-white p-5 rounded-2xl border border-slate-200 space-y-2">
               <div className="w-10 h-10 rounded-xl bg-red-50 text-red-600 flex items-center justify-center">
