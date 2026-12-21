@@ -921,7 +921,7 @@ export default function AdminPage({
 
       <div className="flex-1 flex flex-col min-w-0">
         {/* NAVBAR ATAS ADMIN */}
-        <header className="sticky top-0 z-20 bg-[#141923]/95 text-white backdrop-blur-md border-b border-slate-800 px-3.5 sm:px-8 py-3 sm:py-3.5 print:hidden shadow-md shadow-slate-950/15">
+        <header className="sticky top-0 z-20 bg-[#141517]/95 text-white backdrop-blur-xl border-b border-white/10 px-3.5 sm:px-8 py-3 sm:py-3.5 print:hidden">
           <div className="max-w-6xl mx-auto flex items-center justify-between gap-2 sm:gap-4">
             <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
               {!isSidebarOpen && (

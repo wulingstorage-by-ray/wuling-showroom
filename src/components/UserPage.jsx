@@ -898,7 +898,7 @@ export default function UserPage({
 
       <div className="flex-1 flex flex-col min-w-0">
         {/* HEADER ATAS CUSTOMER */}
-        <header className="sticky top-0 z-20 bg-[#141923]/95 text-white backdrop-blur-md border-b border-slate-800 px-3.5 sm:px-8 py-3 sm:py-3.5 print:hidden shadow-md shadow-slate-950/15">
+        <header className="sticky top-0 z-20 bg-[#141517]/95 text-white backdrop-blur-xl border-b border-white/10 px-3.5 sm:px-8 py-3 sm:py-3.5 print:hidden">
           <div className="max-w-6xl mx-auto flex items-center justify-between gap-2 sm:gap-4">
             <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
               {!isSidebarOpen && (
@@ -1028,7 +1028,7 @@ export default function UserPage({
                 </button>
               </div>
             )}
-            <section className="relative overflow-hidden rounded-2xl sm:rounded-3xl bg-gradient-to-br from-slate-900 via-slate-800 to-red-950 text-white p-5 sm:p-10 shadow-md">
+            <section className="relative overflow-hidden rounded-[26px] bg-[#141517] border border-white/10 text-white p-6 sm:p-10 shadow-[0_24px_60px_rgba(0,0,0,0.22)]">
               <div className="relative z-10 grid lg:grid-cols-12 gap-6 lg:gap-8 items-center">
                 <div className="lg:col-span-7 space-y-4 sm:space-y-5">
                   <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-[11px] sm:text-xs font-medium text-red-200">
@@ -1119,7 +1119,7 @@ export default function UserPage({
             </section>
 
             {/* Video Resmi Produk Wuling di Beranda User */}
-            <ProductVideoShowcase variant="card" />
+            <ProductVideoShowcase />
 
             <section className="grid sm:grid-cols-3 gap-4">
               <div className="bg-white p-5 rounded-2xl border border-slate-200 flex items-start gap-3.5">

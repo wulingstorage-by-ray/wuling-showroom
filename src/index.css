@@ -1,35 +1,86 @@
 @import "tailwindcss";
 
 :root {
-  --wuling-obsidian: #0f131a;
-  --wuling-charcoal: #141923;
-  --wuling-crimson: #dc2626;
-  --wuling-canvas: #e5e8ee;
+  --studio-obsidian: #141517;
+  --studio-graphite: #1d1f23;
+  --studio-stone: #dad6ce;
+  --studio-mist: #eae7e1;
+  --studio-paper: #f7f6f3;
+  --studio-ink: #16171a;
+  --studio-crimson: #c81e1e;
+}
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-display: "Space Grotesk", "Plus Jakarta Sans", sans-serif;
 }
 
 body {
-  background-color: var(--wuling-canvas);
-  color: #1e293b;
+  font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  background-color: var(--studio-mist);
+  color: var(--studio-ink);
+  -webkit-font-smoothing: antialiased;
 }
 
-/* Latar belakang berlapis bernuansa otomotif (tidak putih polos) */
+.font-display {
+  font-family: "Space Grotesk", "Plus Jakarta Sans", sans-serif;
+}
+
+/* Warm architectural concrete / limestone workspace canvas */
 .wuling-shell-bg {
   background:
-    radial-gradient(circle at 0% 0%, rgba(220, 38, 38, 0.08) 0%, transparent 40%),
-    radial-gradient(circle at 100% 20%, rgba(15, 23, 42, 0.1) 0%, transparent 45%),
-    linear-gradient(180deg, #dde2ea 0%, #e7eaf0 45%, #e2e5eb 100%);
+    radial-gradient(circle at 12% 0%, rgba(255, 255, 255, 0.55) 0%, transparent 48%),
+    linear-gradient(180deg, #e5e1d9 0%, #ece9e3 50%, #e4e0d8 100%);
 }
 
+/* Matte architectural charcoal studio section */
 .wuling-dark-section {
   background:
-    radial-gradient(circle at 85% 15%, rgba(220, 38, 38, 0.2) 0%, transparent 45%),
-    linear-gradient(135deg, #0b0f16 0%, #141a24 55%, #1d1218 100%);
+    radial-gradient(circle at 80% 0%, rgba(255, 255, 255, 0.05) 0%, transparent 45%),
+    linear-gradient(180deg, #17181b 0%, #121316 100%);
+}
+
+/* Smoked frosted glass HUD & dock cards matching luxury configurator reference */
+.studio-glass {
+  background: rgba(26, 27, 30, 0.68);
+  backdrop-filter: blur(22px) saturate(130%);
+  -webkit-backdrop-filter: blur(22px) saturate(130%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.studio-glass-btn {
+  background: rgba(26, 27, 30, 0.56);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  transition: background-color 180ms ease, border-color 180ms ease, transform 180ms ease;
+}
+
+.studio-glass-btn:hover {
+  background: rgba(26, 27, 30, 0.82);
+  border-color: rgba(255, 255, 255, 0.34);
+}
+
+.studio-dock-card {
+  background: linear-gradient(
+    180deg,
+    rgba(36, 37, 40, 0.72) 0%,
+    rgba(19, 20, 22, 0.88) 100%
+  );
+  backdrop-filter: blur(24px) saturate(125%);
+  -webkit-backdrop-filter: blur(24px) saturate(125%);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  transition: border-color 200ms ease, background-color 200ms ease, transform 200ms ease;
+}
+
+.studio-dock-card:hover {
+  border-color: rgba(255, 255, 255, 0.36);
 }
 
 @keyframes wulingFadeSlideUp {
   0% {
     opacity: 0;
-    transform: translateY(14px);
+    transform: translateY(10px);
   }
   100% {
     opacity: 1;
@@ -49,7 +100,7 @@ body {
 @keyframes wulingModalIn {
   0% {
     opacity: 0;
-    transform: scale(0.96) translateY(8px);
+    transform: scale(0.97) translateY(6px);
   }
   100% {
     opacity: 1;
@@ -67,7 +118,7 @@ body {
 }
 
 .animate-enter {
-  animation: wulingFadeSlideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  animation: wulingFadeSlideUp 0.35s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 .animate-fade {
@@ -75,23 +126,11 @@ body {
 }
 
 .animate-modal {
-  animation: wulingModalIn 0.26s cubic-bezier(0.16, 1, 0.3, 1) backwards;
-}
-
-.animate-delay-100 {
-  animation-delay: 80ms;
-}
-
-.animate-delay-200 {
-  animation-delay: 160ms;
-}
-
-.animate-delay-300 {
-  animation-delay: 240ms;
+  animation: wulingModalIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 .skeleton {
-  background: linear-gradient(90deg, #dde2ea 25%, #cfd6e1 50%, #dde2ea 75%);
+  background: linear-gradient(90deg, #dcd8d0 25%, #cecac1 50%, #dcd8d0 75%);
   background-size: 800px 100%;
   animation: wulingShimmer 1.4s infinite linear;
 }
@@ -107,6 +146,14 @@ body {
 button,
 a {
   touch-action: manipulation;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-enter,
+  .animate-fade,
+  .animate-modal {
+    animation: none;
+  }
 }
 
 @media print {

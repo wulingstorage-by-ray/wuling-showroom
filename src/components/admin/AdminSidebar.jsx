@@ -34,7 +34,7 @@ export default function AdminSidebar({
       )}
 
       <aside
-        className={`fixed lg:sticky top-0 left-0 z-40 h-screen bg-[#0f131a] text-slate-200 border-r border-slate-800/90 flex flex-col justify-between transition-all duration-300 shrink-0 overflow-hidden print:hidden ${
+        className={`fixed lg:sticky top-0 left-0 z-40 h-screen bg-[#141517] text-white/80 border-r border-white/10 flex flex-col justify-between transition-all duration-300 shrink-0 overflow-hidden print:hidden ${
           isSidebarOpen
             ? "w-64 translate-x-0"
             : "w-0 -translate-x-full lg:translate-x-0 lg:w-0 border-r-0"
@@ -42,12 +42,12 @@ export default function AdminSidebar({
       >
         <div className="w-64 flex flex-col h-full justify-between">
           <div className="overflow-y-auto">
-            <div className="px-5 py-4 border-b border-slate-800 flex items-center justify-between bg-[#141923]">
+            <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between">
               <div>
-                <div className="inline-flex items-center px-2.5 py-1 rounded-lg bg-white/95 shadow-xs">
-                  <WulingLogo className="h-4 w-auto object-contain" />
+                <div className="inline-flex items-center px-2.5 py-1 rounded-full bg-white">
+                  <WulingLogo className="h-3.5 w-auto object-contain" />
                 </div>
-                <span className="text-[11px] text-slate-400 block mt-1.5">
+                <span className="text-[11px] text-white/50 block mt-1.5">
                   Admin Panel • Jakarta Timur
                 </span>
               </div>
@@ -70,8 +70,8 @@ export default function AdminSidebar({
                 onClick={() => switchAdminTab("dashboard")}
                 className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition ${
                   adminTab === "dashboard"
-                    ? "bg-red-600 text-white shadow-sm shadow-red-900/40"
-                    : "text-slate-300 hover:bg-white/10 hover:text-white"
+                    ? "bg-white text-[#141517] font-semibold"
+                    : "text-white/75 hover:bg-white/10 hover:text-white"
                 }`}
               >
                 <LayoutDashboard className="w-4 h-4 shrink-0" />
@@ -83,8 +83,8 @@ export default function AdminSidebar({
                 onClick={() => switchAdminTab("notifikasi")}
                 className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition ${
                   adminTab === "notifikasi"
-                    ? "bg-red-600 text-white shadow-sm shadow-red-900/40"
-                    : "text-slate-300 hover:bg-white/10 hover:text-white"
+                    ? "bg-white text-[#141517] font-semibold"
+                    : "text-white/75 hover:bg-white/10 hover:text-white"
                 }`}
               >
                 <span className="flex items-center gap-3">
@@ -103,8 +103,8 @@ export default function AdminSidebar({
                 onClick={() => switchAdminTab("stok-mobil")}
                 className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition ${
                   adminTab === "stok-mobil"
-                    ? "bg-red-600 text-white shadow-sm shadow-red-900/40"
-                    : "text-slate-300 hover:bg-white/10 hover:text-white"
+                    ? "bg-white text-[#141517] font-semibold"
+                    : "text-white/75 hover:bg-white/10 hover:text-white"
                 }`}
               >
                 <span className="flex items-center gap-3">
@@ -121,8 +121,8 @@ export default function AdminSidebar({
                 onClick={() => switchAdminTab("booking-servis")}
                 className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition ${
                   adminTab === "booking-servis"
-                    ? "bg-red-600 text-white shadow-sm shadow-red-900/40"
-                    : "text-slate-300 hover:bg-white/10 hover:text-white"
+                    ? "bg-white text-[#141517] font-semibold"
+                    : "text-white/75 hover:bg-white/10 hover:text-white"
                 }`}
               >
                 <span className="flex items-center gap-3">
@@ -141,8 +141,8 @@ export default function AdminSidebar({
                 onClick={() => switchAdminTab("kupon-voucher")}
                 className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition ${
                   adminTab === "kupon-voucher"
-                    ? "bg-red-600 text-white shadow-sm shadow-red-900/40"
-                    : "text-slate-300 hover:bg-white/10 hover:text-white"
+                    ? "bg-white text-[#141517] font-semibold"
+                    : "text-white/75 hover:bg-white/10 hover:text-white"
                 }`}
               >
                 <span className="flex items-center gap-3">
@@ -161,8 +161,8 @@ export default function AdminSidebar({
                 onClick={() => switchAdminTab("info-contact")}
                 className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition ${
                   adminTab === "info-contact"
-                    ? "bg-red-600 text-white shadow-sm shadow-red-900/40"
-                    : "text-slate-300 hover:bg-white/10 hover:text-white"
+                    ? "bg-white text-[#141517] font-semibold"
+                    : "text-white/75 hover:bg-white/10 hover:text-white"
                 }`}
               >
                 <Phone className="w-4 h-4 shrink-0" />
@@ -174,8 +174,8 @@ export default function AdminSidebar({
                 onClick={() => switchAdminTab("update-brosur")}
                 className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition ${
                   adminTab === "update-brosur"
-                    ? "bg-red-600 text-white shadow-sm shadow-red-900/40"
-                    : "text-slate-300 hover:bg-white/10 hover:text-white"
+                    ? "bg-white text-[#141517] font-semibold"
+                    : "text-white/75 hover:bg-white/10 hover:text-white"
                 }`}
               >
                 <FileText className="w-4 h-4 shrink-0" />

@@ -39,7 +39,7 @@ export default function UserSidebar({
       )}
 
       <aside
-        className={`fixed lg:sticky top-0 left-0 z-40 h-screen bg-[#0f131a] text-slate-200 border-r border-slate-800/90 flex flex-col justify-between transition-all duration-300 shrink-0 overflow-hidden print:hidden ${
+        className={`fixed lg:sticky top-0 left-0 z-40 h-screen bg-[#141517] text-white/80 border-r border-white/10 flex flex-col justify-between transition-all duration-300 shrink-0 overflow-hidden print:hidden ${
           isSidebarOpen
             ? "w-64 translate-x-0"
             : "w-0 -translate-x-full lg:translate-x-0 lg:w-0 border-r-0"
@@ -48,17 +48,17 @@ export default function UserSidebar({
         <div className="w-64 flex flex-col h-full justify-between">
           <div className="overflow-y-auto">
             {/* Brand Header Sidebar */}
-            <div className="px-5 py-4 border-b border-slate-800 flex items-center justify-between bg-[#141923]">
+            <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between">
               <button
                 type="button"
                 onClick={() => switchTab("beranda")}
                 className="text-left cursor-pointer min-w-0"
               >
-                <div className="inline-flex items-center px-2.5 py-1 rounded-lg bg-white/95 shadow-xs">
-                  <WulingLogo className="h-4 w-auto object-contain" />
+                <div className="inline-flex items-center px-2.5 py-1 rounded-full bg-white">
+                  <WulingLogo className="h-3.5 w-auto object-contain" />
                 </div>
-                <span className="text-[11px] text-slate-400 block mt-1.5 truncate">
-                  Showroom Resmi • Jakarta Timur
+                <span className="text-[11px] text-white/50 block mt-1.5 truncate">
+                  Showroom Jakarta Timur
                 </span>
               </button>
 
@@ -98,8 +98,8 @@ export default function UserSidebar({
                 onClick={() => switchTab("beranda")}
                 className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition ${
                   activeTab === "beranda"
-                    ? "bg-red-600 text-white shadow-sm shadow-red-900/40"
-                    : "text-slate-300 hover:bg-white/10 hover:text-white"
+                    ? "bg-white text-[#141517] font-semibold"
+                    : "text-white/75 hover:bg-white/10 hover:text-white"
                 }`}
               >
                 <Home className="w-4 h-4 shrink-0" />
@@ -111,8 +111,8 @@ export default function UserSidebar({
                 onClick={() => switchTab("notifikasi")}
                 className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition ${
                   activeTab === "notifikasi"
-                    ? "bg-red-600 text-white shadow-sm shadow-red-900/40"
-                    : "text-slate-300 hover:bg-white/10 hover:text-white"
+                    ? "bg-white text-[#141517] font-semibold"
+                    : "text-white/75 hover:bg-white/10 hover:text-white"
                 }`}
               >
                 <span className="flex items-center gap-3">
@@ -135,8 +135,8 @@ export default function UserSidebar({
                 onClick={() => switchTab("mobil")}
                 className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition ${
                   activeTab === "mobil"
-                    ? "bg-red-600 text-white shadow-sm shadow-red-900/40"
-                    : "text-slate-300 hover:bg-white/10 hover:text-white"
+                    ? "bg-white text-[#141517] font-semibold"
+                    : "text-white/75 hover:bg-white/10 hover:text-white"
                 }`}
               >
                 <Car className="w-4 h-4 shrink-0" />
@@ -152,8 +152,8 @@ export default function UserSidebar({
                 onClick={() => switchTab("pengajuan")}
                 className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition ${
                   activeTab === "pengajuan"
-                    ? "bg-red-600 text-white shadow-sm shadow-red-900/40"
-                    : "text-slate-300 hover:bg-white/10 hover:text-white"
+                    ? "bg-white text-[#141517] font-semibold"
+                    : "text-white/75 hover:bg-white/10 hover:text-white"
                 }`}
               >
                 <span className="flex items-center gap-3">
@@ -172,8 +172,8 @@ export default function UserSidebar({
                 onClick={() => switchTab("booking-servis")}
                 className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition ${
                   activeTab === "booking-servis"
-                    ? "bg-red-600 text-white shadow-sm shadow-red-900/40"
-                    : "text-slate-300 hover:bg-white/10 hover:text-white"
+                    ? "bg-white text-[#141517] font-semibold"
+                    : "text-white/75 hover:bg-white/10 hover:text-white"
                 }`}
               >
                 <span className="flex items-center gap-3">
@@ -192,8 +192,8 @@ export default function UserSidebar({
                 onClick={() => switchTab("test-drive")}
                 className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition ${
                   activeTab === "test-drive"
-                    ? "bg-red-600 text-white shadow-sm shadow-red-900/40"
-                    : "text-slate-300 hover:bg-white/10 hover:text-white"
+                    ? "bg-white text-[#141517] font-semibold"
+                    : "text-white/75 hover:bg-white/10 hover:text-white"
                 }`}
               >
                 <span className="flex items-center gap-3">
@@ -212,8 +212,8 @@ export default function UserSidebar({
                 onClick={() => switchTab("kupon-voucher")}
                 className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition ${
                   activeTab === "kupon-voucher"
-                    ? "bg-red-600 text-white shadow-sm shadow-red-900/40"
-                    : "text-slate-300 hover:bg-white/10 hover:text-white"
+                    ? "bg-white text-[#141517] font-semibold"
+                    : "text-white/75 hover:bg-white/10 hover:text-white"
                 }`}
               >
                 <span className="flex items-center gap-3">
@@ -232,8 +232,8 @@ export default function UserSidebar({
                 onClick={() => switchTab("brosur")}
                 className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition ${
                   activeTab === "brosur"
-                    ? "bg-red-600 text-white shadow-sm shadow-red-900/40"
-                    : "text-slate-300 hover:bg-white/10 hover:text-white"
+                    ? "bg-white text-[#141517] font-semibold"
+                    : "text-white/75 hover:bg-white/10 hover:text-white"
                 }`}
               >
                 <FileDown className="w-4 h-4 shrink-0" />
