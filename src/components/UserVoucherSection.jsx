@@ -252,11 +252,27 @@ export default function UserVoucherSection({
           <div className="grid md:grid-cols-2 gap-3.5">
             {myClaims.map((claim) => {
               const isAvailable = claim.status === "Tersedia";
+              const matchedVoucher = vouchers.find(
+                (v) =>
+                  String(v.code || "").toUpperCase() ===
+                  String(claim.voucher_code || "").toUpperCase(),
+              );
+              const claimImage = claim.image_url || matchedVoucher?.image_url || "";
               return (
                 <div
                   key={claim.id}
-                  className="p-4 rounded-xl bg-stone-50 border border-slate-200 space-y-3 text-xs"
+                  className="rounded-xl bg-stone-50 border border-slate-200 overflow-hidden text-xs flex flex-col justify-between"
                 >
+                  {claimImage && (
+                    <div className="aspect-[16/7] w-full overflow-hidden bg-slate-900 border-b border-slate-200">
+                      <img
+                        src={claimImage}
+                        alt={claim.voucher_title}
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                  )}
+                  <div className="p-4 space-y-3 flex-1 flex flex-col justify-between">
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <span className="font-mono text-[11px] font-bold text-red-600 block">
@@ -330,6 +346,7 @@ export default function UserVoucherSection({
                       </button>
                     </div>
                   )}
+                  </div>
                 </div>
               );
             })}
