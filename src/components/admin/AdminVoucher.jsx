@@ -12,6 +12,7 @@ import {
   Power,
   CheckCircle2,
   Calendar,
+  ImagePlus,
 } from "lucide-react";
 import ModalPortal from "../ModalPortal";
 
@@ -28,9 +29,34 @@ const EMPTY_VOUCHER_FORM = {
   category: "Booking Servis",
   discount_label: "",
   description: "",
+  image_url: "",
   quota: "",
   valid_until: "",
 };
+
+function resizeJpegFileToDataUrl(file, maxWidth = 960, quality = 0.82) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const scale = img.width > maxWidth ? maxWidth / img.width : 1;
+        const targetW = Math.max(1, Math.round(img.width * scale));
+        const targetH = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement("canvas");
+        canvas.width = targetW;
+        canvas.height = targetH;
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, targetW, targetH);
+        resolve(canvas.toDataURL("image/jpeg", quality));
+      };
+      img.onerror = () => reject(new Error("File gambar JPEG tidak valid."));
+      img.src = reader.result;
+    };
+    reader.onerror = () => reject(new Error("Gagal membaca file gambar."));
+    reader.readAsDataURL(file);
+  });
+}
 
 export default function AdminVoucher({
   vouchers = [],
@@ -55,10 +81,38 @@ export default function AdminVoucher({
   const [editForm, setEditForm] = useState(null);
 
   const [claimSearch, setClaimSearch] = useState("");
+  const [imageUploadError, setImageUploadError] = useState("");
+
+  const handlePickVoucherJpeg = async (e, targetMode) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    const isJpeg =
+      file.type === "image/jpeg" || /\.(jpe?g)$/i.test(file.name || "");
+    if (!isJpeg) {
+      const msg = "Hanya menerima file foto berformat JPEG (.jpg / .jpeg).";
+      setImageUploadError(msg);
+      showToast?.(msg, "error");
+      return;
+    }
+    setImageUploadError("");
+    try {
+      const dataUrl = await resizeJpegFileToDataUrl(file);
+      if (targetMode === "new") {
+        setNewForm((prev) => ({ ...prev, image_url: dataUrl }));
+      } else {
+        setEditForm((prev) => (prev ? { ...prev, image_url: dataUrl } : prev));
+      }
+      showToast?.("Foto JPEG voucher berhasil dimuat!");
+    } catch (err) {
+      setImageUploadError(err.message || "Gagal memproses foto JPEG.");
+    }
+  };
 
   const openVoucherDetail = (voucher) => {
     setSelectedVoucherModal(voucher);
-    setEditForm({ ...voucher });
+    setEditForm({ ...voucher, image_url: voucher.image_url || "" });
+    setImageUploadError("");
     setIsEditingVoucher(false);
   };
 
@@ -157,6 +211,7 @@ export default function AdminVoucher({
       category: newForm.category,
       discount_label: newForm.discount_label.trim(),
       description: newForm.description.trim(),
+      image_url: (newForm.image_url || "").trim(),
       quota: Math.max(1, Number(newForm.quota || 50)),
       claimed_count: 0,
       valid_until: newForm.valid_until || "2026-12-31",
@@ -198,6 +253,7 @@ export default function AdminVoucher({
       title: editForm.title.trim(),
       discount_label: (editForm.discount_label || "").trim(),
       description: (editForm.description || "").trim(),
+      image_url: (editForm.image_url || "").trim(),
       quota: Math.max(1, Number(editForm.quota || 1)),
       valid_until: editForm.valid_until || "2026-12-31",
     };
@@ -321,6 +377,7 @@ export default function AdminVoucher({
             type="button"
             onClick={() => {
               setNewForm(EMPTY_VOUCHER_FORM);
+              setImageUploadError("");
               setIsAddModalOpen(true);
             }}
             className="px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-semibold inline-flex items-center justify-center gap-2 transition shadow-xs shrink-0"
@@ -470,9 +527,17 @@ export default function AdminVoucher({
                             className="p-4 rounded-xl bg-stone-50 border border-slate-200 space-y-3"
                           >
                             <div className="flex items-start gap-3">
-                              <div className="w-11 h-11 rounded-xl bg-red-50 border border-red-100 text-red-600 flex items-center justify-center shrink-0">
-                                <Ticket className="w-5 h-5" />
-                              </div>
+                              {v.image_url ? (
+                                <img
+                                  src={v.image_url}
+                                  alt={v.title}
+                                  className="w-12 h-12 rounded-xl object-cover border border-slate-200 bg-stone-100 shrink-0"
+                                />
+                              ) : (
+                                <div className="w-11 h-11 rounded-xl bg-red-50 border border-red-100 text-red-600 flex items-center justify-center shrink-0">
+                                  <Ticket className="w-5 h-5" />
+                                </div>
+                              )}
                               <div className="min-w-0 flex-1">
                                 <div className="flex items-center justify-between gap-2">
                                   <span className="font-mono text-[11px] font-bold text-red-600">
@@ -584,9 +649,17 @@ export default function AdminVoucher({
                               <tr key={v.id}>
                                 <td className="p-3">
                                   <div className="flex items-center gap-3 min-w-[210px]">
-                                    <div className="w-10 h-8 rounded-md bg-red-50 border border-red-100 text-red-600 flex items-center justify-center shrink-0">
-                                      <Ticket className="w-4 h-4" />
-                                    </div>
+                                    {v.image_url ? (
+                                      <img
+                                        src={v.image_url}
+                                        alt={v.title}
+                                        className="w-12 h-9 rounded-md object-cover border border-slate-200 bg-stone-100 shrink-0"
+                                      />
+                                    ) : (
+                                      <div className="w-10 h-8 rounded-md bg-red-50 border border-red-100 text-red-600 flex items-center justify-center shrink-0">
+                                        <Ticket className="w-4 h-4" />
+                                      </div>
+                                    )}
                                     <div className="min-w-0">
                                       <span className="font-semibold text-slate-900 block">
                                         {v.title}
@@ -955,6 +1028,72 @@ export default function AdminVoucher({
                 </div>
               </div>
 
+              {/* Upload Foto Voucher (JPEG) */}
+              <div className="space-y-2">
+                <label className="block font-semibold text-slate-700">
+                  Foto Voucher / Banner Promo (JPEG)
+                </label>
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <input
+                    type="text"
+                    placeholder="URL foto JPEG (https://...jpg) atau pilih file"
+                    value={
+                      (newForm.image_url || "").startsWith("data:")
+                        ? ""
+                        : newForm.image_url || ""
+                    }
+                    onChange={(e) => {
+                      setImageUploadError("");
+                      setNewForm({ ...newForm, image_url: e.target.value });
+                    }}
+                    className="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300"
+                  />
+                  <label className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-red-600 text-white font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition shrink-0">
+                    <ImagePlus className="w-4 h-4" />
+                    <span>Pilih Foto JPEG</span>
+                    <input
+                      type="file"
+                      accept=".jpg,.jpeg,image/jpeg"
+                      onChange={(e) => handlePickVoucherJpeg(e, "new")}
+                      className="hidden"
+                    />
+                  </label>
+                </div>
+                {imageUploadError && (
+                  <p className="text-[11px] font-semibold text-red-600">
+                    {imageUploadError}
+                  </p>
+                )}
+                {newForm.image_url && (
+                  <div className="flex items-center gap-3 p-2.5 rounded-xl bg-stone-50 border border-slate-200">
+                    <img
+                      src={newForm.image_url}
+                      alt="Pratinjau foto voucher"
+                      className="w-24 h-16 rounded-lg object-cover border border-slate-200 shrink-0"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <span className="text-[11px] font-semibold text-emerald-700 block">
+                        Foto JPEG siap disimpan
+                      </span>
+                      <span className="text-[10px] text-slate-500 truncate block">
+                        {newForm.image_url.startsWith("data:")
+                          ? "File JPEG lokal terkompresi"
+                          : newForm.image_url}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setNewForm({ ...newForm, image_url: "" })
+                      }
+                      className="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-red-50 hover:text-red-600 text-[11px] font-semibold shrink-0"
+                    >
+                      Hapus
+                    </button>
+                  </div>
+                )}
+              </div>
+
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">
                   Deskripsi &amp; Syarat Penggunaan Voucher
@@ -1030,6 +1169,16 @@ export default function AdminVoucher({
             <div className="p-6">
               {!isEditingVoucher ? (
                 <div className="space-y-5">
+                  {selectedVoucherModal.image_url && (
+                    <div className="rounded-xl overflow-hidden border border-slate-200 aspect-[16/9] bg-stone-100">
+                      <img
+                        src={selectedVoucherModal.image_url}
+                        alt={selectedVoucherModal.title}
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                  )}
+
                   <div className="p-5 rounded-xl bg-gradient-to-r from-slate-900 via-slate-800 to-red-950 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
                       <span className="text-[11px] font-bold text-red-300 uppercase tracking-wider block">
@@ -1211,6 +1360,73 @@ export default function AdminVoucher({
                         }
                         className="w-full px-3.5 py-2 rounded-xl border border-slate-300"
                       />
+                    </div>
+                    <div className="sm:col-span-2 space-y-2">
+                      <label className="block font-semibold text-slate-700">
+                        Foto Voucher / Banner Promo (JPEG)
+                      </label>
+                      <div className="flex flex-col sm:flex-row gap-2">
+                        <input
+                          type="text"
+                          placeholder="URL foto JPEG (https://...jpg) atau pilih file"
+                          value={
+                            (editForm.image_url || "").startsWith("data:")
+                              ? ""
+                              : editForm.image_url || ""
+                          }
+                          onChange={(e) => {
+                            setImageUploadError("");
+                            setEditForm({
+                              ...editForm,
+                              image_url: e.target.value,
+                            });
+                          }}
+                          className="flex-1 px-3.5 py-2 rounded-xl border border-slate-300"
+                        />
+                        <label className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-red-600 text-white font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition shrink-0">
+                          <ImagePlus className="w-4 h-4" />
+                          <span>Pilih Foto JPEG</span>
+                          <input
+                            type="file"
+                            accept=".jpg,.jpeg,image/jpeg"
+                            onChange={(e) => handlePickVoucherJpeg(e, "edit")}
+                            className="hidden"
+                          />
+                        </label>
+                      </div>
+                      {imageUploadError && (
+                        <p className="text-[11px] font-semibold text-red-600">
+                          {imageUploadError}
+                        </p>
+                      )}
+                      {editForm.image_url && (
+                        <div className="flex items-center gap-3 p-2.5 rounded-xl bg-stone-50 border border-slate-200">
+                          <img
+                            src={editForm.image_url}
+                            alt="Pratinjau foto voucher"
+                            className="w-24 h-16 rounded-lg object-cover border border-slate-200 shrink-0"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <span className="text-[11px] font-semibold text-emerald-700 block">
+                              Foto JPEG aktif
+                            </span>
+                            <span className="text-[10px] text-slate-500 truncate block">
+                              {editForm.image_url.startsWith("data:")
+                                ? "File JPEG lokal terkompresi"
+                                : editForm.image_url}
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setEditForm({ ...editForm, image_url: "" })
+                            }
+                            className="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-red-50 hover:text-red-600 text-[11px] font-semibold shrink-0"
+                          >
+                            Hapus
+                          </button>
+                        </div>
+                      )}
                     </div>
                     <div className="sm:col-span-2">
                       <label className="block font-semibold text-slate-700 mb-1">

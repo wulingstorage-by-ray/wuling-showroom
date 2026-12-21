@@ -27,6 +27,7 @@ import {
   normalizeVoucher,
   loadLocalList,
   saveLocalList,
+  saveVoucherImageForCode,
 } from "./lib/serviceVoucherData";
 import WelcomePage from "./components/WelcomePage";
 import DashboardPage from "./components/DashboardPage";
@@ -746,30 +747,48 @@ export default function App() {
 
   // CRUD Kupon & Voucher
   const handleAddVoucher = async (vForm) => {
+    const cleanImage = String(vForm.image_url || "").trim();
     const payload = {
       code: vForm.code,
       title: vForm.title,
       category: vForm.category || "Umum",
       discount_label: vForm.discount_label || "",
       description: vForm.description || "",
+      image_url: cleanImage,
       quota: Math.max(1, Number(vForm.quota || 50)),
       claimed_count: 0,
       valid_until: vForm.valid_until || "2026-12-31",
       is_active: true,
     };
+    if (cleanImage) {
+      saveVoucherImageForCode(payload.code, cleanImage);
+    }
     let created = normalizeVoucher({ id: Date.now(), ...payload });
     if (isSupabaseConfigured) {
-      const { data, error } = await supabase
+      let { data, error } = await supabase
         .from("vouchers")
         .insert([payload])
         .select()
         .single();
+      if (error && String(error.message || "").includes("image_url")) {
+        const { image_url: _omit, ...legacyPayload } = payload;
+        const retry = await supabase
+          .from("vouchers")
+          .insert([legacyPayload])
+          .select()
+          .single();
+        data = retry.data;
+        error = retry.error;
+      }
       if (error && String(error.message || "").includes("duplicate")) {
         showToast(`Kode kupon "${payload.code}" sudah terdaftar!`, "error");
         return false;
       }
       if (!error && data) {
-        created = normalizeVoucher(data);
+        created = normalizeVoucher({
+          ...data,
+          image_url: data.image_url || cleanImage,
+        });
       }
     }
     const next = [created, ...vouchers];
@@ -780,21 +799,33 @@ export default function App() {
   };
 
   const handleUpdateVoucher = async (vForm) => {
-    const updated = normalizeVoucher(vForm);
+    const cleanImage = String(vForm.image_url || "").trim();
+    saveVoucherImageForCode(vForm.code, cleanImage);
+    const updated = normalizeVoucher({ ...vForm, image_url: cleanImage });
     if (isSupabaseConfigured && typeof updated.id === "number") {
-      const { error } = await supabase
+      const updatePayload = {
+        code: updated.code,
+        title: updated.title,
+        category: updated.category,
+        discount_label: updated.discount_label,
+        description: updated.description,
+        image_url: cleanImage,
+        quota: updated.quota,
+        valid_until: updated.valid_until,
+        is_active: updated.is_active,
+      };
+      let { error } = await supabase
         .from("vouchers")
-        .update({
-          code: updated.code,
-          title: updated.title,
-          category: updated.category,
-          discount_label: updated.discount_label,
-          description: updated.description,
-          quota: updated.quota,
-          valid_until: updated.valid_until,
-          is_active: updated.is_active,
-        })
+        .update(updatePayload)
         .eq("id", updated.id);
+      if (error && String(error.message || "").includes("image_url")) {
+        const { image_url: _omit, ...legacyPayload } = updatePayload;
+        const retry = await supabase
+          .from("vouchers")
+          .update(legacyPayload)
+          .eq("id", updated.id);
+        error = retry.error;
+      }
       if (error) {
         showToast("Gagal memperbarui voucher: " + error.message, "error");
         return false;
@@ -853,8 +884,8 @@ export default function App() {
     INITIAL_CARS[1];
 
   const renderAuthPage = (mode) => (
-    <div className="min-h-screen bg-stone-50 text-slate-800 flex items-center justify-center p-4 sm:p-6">
-      <div className="w-full max-w-4xl bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden grid lg:grid-cols-12">
+    <div className="min-h-screen wuling-shell-bg text-slate-800 flex items-center justify-center p-4 sm:p-6">
+      <div className="w-full max-w-4xl bg-white/95 backdrop-blur-md border border-slate-300/70 rounded-3xl shadow-2xl shadow-slate-950/20 overflow-hidden grid lg:grid-cols-12">
         <div className="lg:col-span-6 p-6 sm:p-8 space-y-5">
             <div className="flex items-center justify-between">
               <button

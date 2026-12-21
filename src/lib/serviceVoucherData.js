@@ -4,6 +4,7 @@ export const TEST_DRIVE_LOCATIONS_STORAGE_KEY = "wuling_test_drive_locations_v1"
 export const SERVICE_BOOKINGS_STORAGE_KEY = "wuling_service_bookings_v1";
 export const VOUCHERS_STORAGE_KEY = "wuling_vouchers_v1";
 export const VOUCHER_CLAIMS_STORAGE_KEY = "wuling_voucher_claims_v1";
+export const VOUCHER_IMAGES_STORAGE_KEY = "wuling_voucher_images_v1";
 
 export const TEST_DRIVE_LOCATIONS_EVENT = "wuling-test-drive-locations-updated";
 export const SERVICE_BOOKINGS_EVENT = "wuling-service-bookings-updated";
@@ -128,14 +129,46 @@ export function normalizeTestDriveLocation(loc) {
   };
 }
 
+export function loadVoucherImageMap() {
+  try {
+    const raw = localStorage.getItem(VOUCHER_IMAGES_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+export function saveVoucherImageForCode(code, imageUrl) {
+  const key = String(code || "").trim().toUpperCase();
+  if (!key) return;
+  try {
+    const map = loadVoucherImageMap();
+    if (imageUrl) {
+      map[key] = imageUrl;
+    } else {
+      delete map[key];
+    }
+    localStorage.setItem(VOUCHER_IMAGES_STORAGE_KEY, JSON.stringify(map));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
 export function normalizeVoucher(v) {
+  const code = String(v?.code || "").trim().toUpperCase();
+  const imageMap = loadVoucherImageMap();
+  const resolvedImage =
+    String(v?.image_url ?? v?.image ?? "").trim() || imageMap[code] || "";
   return {
     id: v?.id ?? `vch-${Date.now()}`,
-    code: String(v?.code || "").trim().toUpperCase(),
+    code,
     title: String(v?.title || "").trim(),
     category: String(v?.category || "Umum").trim(),
     discount_label: String(v?.discount_label || "").trim(),
     description: String(v?.description || "").trim(),
+    image_url: resolvedImage,
     quota: Math.max(1, Number(v?.quota || 100)),
     claimed_count: Math.max(0, Number(v?.claimed_count || 0)),
     valid_until: v?.valid_until || "2026-12-31",

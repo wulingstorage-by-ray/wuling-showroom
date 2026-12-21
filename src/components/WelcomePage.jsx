@@ -19,6 +19,7 @@ import {
   Gift,
 } from "lucide-react";
 import PublicSidebarLayout from "./PublicSidebarLayout";
+import ProductVideoShowcase from "./ProductVideoShowcase";
 import { formatRupiah } from "../lib/supabaseClient";
 
 export default function WelcomePage({
@@ -91,36 +92,51 @@ export default function WelcomePage({
       headerSubtitle="Jakarta Timur"
     >
       <main className="flex-1">
-        {/* 1. HERO SECTION INTERAKTIF */}
-        <section className="max-w-6xl mx-auto px-4 sm:px-8 pt-6 pb-8 sm:pt-10 sm:pb-12 grid lg:grid-cols-12 gap-7 lg:gap-10 items-center">
+        {/* 1. CINEMATIC PRODUCT VIDEO SHOWCASE (ALA WEBSITE OTOMOTIF RESMI) */}
+        <ProductVideoShowcase
+          variant="hero"
+          onPrimaryAction={goCustomerAction}
+          primaryActionLabel="Booking Test Drive"
+          onSecondaryAction={() => {
+            if (featuredCar?.name) setSimCarName(featuredCar.name);
+          }}
+          secondaryActionLabel="Hitung Cicilan"
+        />
+
+        {/* 2. SHOWROOM HIGHLIGHTS & SLIDER UNIT */}
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14 grid lg:grid-cols-12 gap-7 lg:gap-10 items-center">
           {/* Kolom Kiri: Sambutan, Promo Aktif & CTA */}
           <div className="lg:col-span-6 space-y-4 sm:space-y-5 animate-enter">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-red-50 border border-red-100 text-red-700 text-[11px] sm:text-xs font-semibold">
-                <CheckCircle2 className="w-3.5 h-3.5 text-red-600 shrink-0" />
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-900 text-white text-[11px] sm:text-xs font-semibold shadow-xs">
+                <CheckCircle2 className="w-3.5 h-3.5 text-red-400 shrink-0" />
                 <span>Dealer Resmi Wuling Motors Indonesia</span>
               </span>
               {activeVouchers[0] && (
                 <a
                   href="#promo-section"
-                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-bold hover:bg-amber-100 transition"
+                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-100 border border-amber-300 text-amber-900 text-[11px] font-bold hover:bg-amber-200 transition"
                 >
-                  <Sparkles className="w-3 h-3 text-amber-600 shrink-0" />
-                  <span>Promo: {activeVouchers[0].discount_label || activeVouchers[0].code}</span>
+                  <Sparkles className="w-3 h-3 text-amber-700 shrink-0" />
+                  <span>
+                    Promo:{" "}
+                    {activeVouchers[0].discount_label ||
+                      activeVouchers[0].code}
+                  </span>
                 </a>
               )}
             </div>
 
-            <h1 className="text-2xl sm:text-4xl lg:text-[42px] font-bold text-slate-900 tracking-tight leading-[1.16]">
+            <h2 className="text-2xl sm:text-4xl font-bold text-slate-900 tracking-tight leading-[1.15]">
               Wujudkan Mobilitas Modern Bersama{" "}
               <span className="text-red-600">Wuling Motors</span>
-            </h1>
+            </h2>
 
-            <p className="text-slate-600 text-xs sm:text-base leading-relaxed">
+            <p className="text-slate-700 text-xs sm:text-base leading-relaxed">
               Jelajahi lini mobil listrik, SUV Hybrid, hingga MPV keluarga terbaik
               di Jakarta Timur. Hitung estimasi cicilan instan, klaim voucher
               promo resmi, atau jadwalkan{" "}
-              <strong className="text-slate-800">Test Drive Gratis</strong> ke
+              <strong className="text-slate-900">Test Drive Gratis</strong> ke
               lokasi pilihan Anda.
             </p>
 
@@ -128,7 +144,7 @@ export default function WelcomePage({
               <button
                 type="button"
                 onClick={() => navigateTo("dashboard")}
-                className="px-5 py-3 rounded-xl bg-red-600 hover:bg-red-700 text-white font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition shadow-sm"
+                className="px-5 py-3 rounded-xl bg-red-600 hover:bg-red-700 text-white font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition shadow-md shadow-red-900/20"
               >
                 <span>Profile Cabang &amp; Koleksi</span>
                 <ArrowRight className="w-4 h-4" />
@@ -137,54 +153,54 @@ export default function WelcomePage({
               <button
                 type="button"
                 onClick={goCustomerAction}
-                className="px-5 py-3 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-slate-800 font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition"
+                className="px-5 py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition shadow-sm"
               >
-                <Calendar className="w-4 h-4 text-red-600" />
+                <Calendar className="w-4 h-4 text-red-400" />
                 <span>Booking Test Drive</span>
               </button>
             </div>
 
             {/* Keunggulan Singkat */}
-            <div className="grid grid-cols-3 gap-3 sm:gap-4 pt-4 border-t border-slate-200">
-              <div>
+            <div className="grid grid-cols-3 gap-3 sm:gap-4 pt-4 border-t border-slate-300/80">
+              <div className="p-3 rounded-xl bg-white/75 border border-slate-300/60">
                 <div className="text-sm sm:text-base font-bold text-slate-900">
                   3S Dealer
                 </div>
-                <div className="text-[10.5px] sm:text-xs text-slate-500 leading-snug">
-                  Sales, Service, Sparepart
+                <div className="text-[10.5px] sm:text-xs text-slate-600 leading-snug">
+                  Sales, Service, Official Care
                 </div>
               </div>
-              <div>
+              <div className="p-3 rounded-xl bg-white/75 border border-slate-300/60">
                 <div className="text-sm sm:text-base font-bold text-slate-900">
                   Garansi EV
                 </div>
-                <div className="text-[10.5px] sm:text-xs text-slate-500 leading-snug">
+                <div className="text-[10.5px] sm:text-xs text-slate-600 leading-snug">
                   Komponen Inti Seumur Hidup
                 </div>
               </div>
-              <div>
+              <div className="p-3 rounded-xl bg-white/75 border border-slate-300/60">
                 <div className="text-sm sm:text-base font-bold text-slate-900">
                   Test Drive
                 </div>
-                <div className="text-[10.5px] sm:text-xs text-slate-500 leading-snug">
+                <div className="text-[10.5px] sm:text-xs text-slate-600 leading-snug">
                   {activeLocations.length || 3} Pilihan Lokasi Resmi
                 </div>
               </div>
             </div>
           </div>
 
-          {/* Kolom Kanan: Showcase Interaktif dengan Kontrol Prev/Next, Harga OTR & Status Ready/Inden */}
+          {/* Kolom Kanan: Showcase Slider Dark Obsidian */}
           {featuredCar && (
             <div className="lg:col-span-6 animate-enter animate-delay-100">
-              <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm space-y-3.5">
-                <div className="relative rounded-xl overflow-hidden aspect-[16/9] bg-stone-100">
+              <div className="wuling-dark-section border border-slate-800 rounded-3xl p-4 sm:p-5 shadow-2xl shadow-slate-950/30 space-y-3.5 text-white">
+                <div className="relative rounded-2xl overflow-hidden aspect-[16/9] bg-black">
                   <img
                     key={featuredCar.id}
                     src={featuredCar.image}
                     alt={featuredCar.name}
                     className="w-full h-full object-cover animate-fade"
                   />
-                  <span className="absolute top-3 left-3 px-2.5 py-1 rounded-lg bg-white/95 text-slate-800 text-[11px] font-bold shadow-xs">
+                  <span className="absolute top-3 left-3 px-2.5 py-1 rounded-lg bg-slate-950/85 backdrop-blur-xs text-white border border-white/15 text-[11px] font-bold">
                     {featuredCar.badge || featuredCar.category}
                   </span>
                   <span
@@ -204,7 +220,7 @@ export default function WelcomePage({
                         type="button"
                         onClick={goPrevSlide}
                         aria-label="Mobil sebelumnya"
-                        className="absolute left-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white/90 hover:bg-white text-slate-800 flex items-center justify-center shadow-sm transition"
+                        className="absolute left-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-slate-950/75 hover:bg-red-600 text-white flex items-center justify-center border border-white/20 transition"
                       >
                         <ChevronLeft className="w-4 h-4" />
                       </button>
@@ -212,7 +228,7 @@ export default function WelcomePage({
                         type="button"
                         onClick={goNextSlide}
                         aria-label="Mobil berikutnya"
-                        className="absolute right-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white/90 hover:bg-white text-slate-800 flex items-center justify-center shadow-sm transition"
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-slate-950/75 hover:bg-red-600 text-white flex items-center justify-center border border-white/20 transition"
                       >
                         <ChevronRight className="w-4 h-4" />
                       </button>
@@ -220,7 +236,7 @@ export default function WelcomePage({
                   )}
 
                   {/* Indikator Slide Interaktif */}
-                  <div className="absolute bottom-3 right-3 flex items-center gap-1.5 bg-slate-900/50 backdrop-blur-xs px-2.5 py-1.5 rounded-full">
+                  <div className="absolute bottom-3 right-3 flex items-center gap-1.5 bg-slate-950/60 backdrop-blur-xs px-2.5 py-1.5 rounded-full">
                     {cars.map((car, idx) => (
                       <button
                         key={car.id}
@@ -232,7 +248,7 @@ export default function WelcomePage({
                         }}
                         className={`h-1.5 rounded-full transition-all duration-300 ${
                           safeFeaturedIdx === idx
-                            ? "w-5 bg-white"
+                            ? "w-5 bg-red-500"
                             : "w-1.5 bg-white/50 hover:bg-white/80"
                         }`}
                       />
@@ -243,10 +259,10 @@ export default function WelcomePage({
                 {/* Nama Model & Estimasi OTR */}
                 <div className="flex flex-wrap items-end justify-between gap-2">
                   <div>
-                    <span className="text-[11px] font-semibold text-red-600 uppercase tracking-wide">
+                    <span className="text-[11px] font-semibold text-red-400 uppercase tracking-wide">
                       {featuredCar.category}
                     </span>
-                    <h3 className="text-lg font-bold text-slate-900 leading-tight">
+                    <h3 className="text-lg font-bold text-white leading-tight">
                       {featuredCar.name}
                     </h3>
                   </div>
@@ -254,42 +270,42 @@ export default function WelcomePage({
                     <span className="text-[10px] text-slate-400 block">
                       Harga OTR Jakarta
                     </span>
-                    <span className="text-sm sm:text-base font-bold text-red-600">
+                    <span className="text-sm sm:text-base font-bold text-red-400">
                       {formatRupiah(featuredCar.price)}
                     </span>
                   </div>
                 </div>
 
-                <p className="text-xs text-slate-600 line-clamp-2 leading-relaxed">
+                <p className="text-xs text-slate-300 line-clamp-2 leading-relaxed">
                   {featuredCar.description}
                 </p>
 
                 {/* 3 Kotak Spesifikasi Ringkas */}
                 <div className="grid grid-cols-3 gap-2">
-                  <div className="p-2.5 rounded-xl bg-stone-50 border border-slate-100">
-                    <div className="flex items-center gap-1 text-[10px] text-slate-500 mb-0.5">
-                      <Zap className="w-3 h-3 text-red-600" />
+                  <div className="p-2.5 rounded-xl bg-white/5 border border-white/10">
+                    <div className="flex items-center gap-1 text-[10px] text-slate-400 mb-0.5">
+                      <Zap className="w-3 h-3 text-red-400" />
                       <span>Daya / Mesin</span>
                     </div>
-                    <div className="text-xs font-semibold text-slate-800 truncate">
+                    <div className="text-xs font-semibold text-white truncate">
                       {featuredCar.range_or_engine}
                     </div>
                   </div>
-                  <div className="p-2.5 rounded-xl bg-stone-50 border border-slate-100">
-                    <div className="flex items-center gap-1 text-[10px] text-slate-500 mb-0.5">
-                      <Gauge className="w-3 h-3 text-red-600" />
+                  <div className="p-2.5 rounded-xl bg-white/5 border border-white/10">
+                    <div className="flex items-center gap-1 text-[10px] text-slate-400 mb-0.5">
+                      <Gauge className="w-3 h-3 text-red-400" />
                       <span>Transmisi</span>
                     </div>
-                    <div className="text-xs font-semibold text-slate-800 truncate">
+                    <div className="text-xs font-semibold text-white truncate">
                       {featuredCar.transmission}
                     </div>
                   </div>
-                  <div className="p-2.5 rounded-xl bg-stone-50 border border-slate-100">
-                    <div className="flex items-center gap-1 text-[10px] text-slate-500 mb-0.5">
-                      <Users className="w-3 h-3 text-red-600" />
+                  <div className="p-2.5 rounded-xl bg-white/5 border border-white/10">
+                    <div className="flex items-center gap-1 text-[10px] text-slate-400 mb-0.5">
+                      <Users className="w-3 h-3 text-red-400" />
                       <span>Kapasitas</span>
                     </div>
-                    <div className="text-xs font-semibold text-slate-800 truncate">
+                    <div className="text-xs font-semibold text-white truncate">
                       {featuredCar.seats}
                     </div>
                   </div>
@@ -300,15 +316,15 @@ export default function WelcomePage({
                   <a
                     href="#kalkulator-kredit"
                     onClick={() => setSimCarName(featuredCar.name)}
-                    className="py-2 px-3 rounded-xl bg-stone-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition"
+                    className="py-2.5 px-3 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition"
                   >
-                    <Calculator className="w-3.5 h-3.5 text-red-600" />
+                    <Calculator className="w-3.5 h-3.5 text-red-400" />
                     <span>Hitung Cicilan</span>
                   </a>
                   <button
                     type="button"
                     onClick={goCustomerAction}
-                    className="py-2 px-3 rounded-xl bg-slate-900 hover:bg-red-600 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition"
+                    className="py-2.5 px-3 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition"
                   >
                     <Calendar className="w-3.5 h-3.5" />
                     <span>Test Drive Unit Ini</span>
@@ -319,16 +335,16 @@ export default function WelcomePage({
           )}
         </section>
 
-        {/* 2. KALKULATOR KREDIT INSTAN & PROMO KUPON SHOWROOM */}
+        {/* 3. KALKULATOR KREDIT INSTAN & PROMO KUPON SHOWROOM (LATAR DARK EDITORIAL) */}
         <section
           id="promo-section"
-          className="bg-white border-y border-slate-200 py-10 sm:py-14"
+          className="wuling-dark-section border-y border-slate-800 py-12 sm:py-16"
         >
-          <div className="max-w-6xl mx-auto px-4 sm:px-8 grid lg:grid-cols-12 gap-6 sm:gap-8 items-stretch">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid lg:grid-cols-12 gap-6 sm:gap-8 items-stretch">
             {/* Kiri: Kalkulator Kredit Interaktif */}
             <div
               id="kalkulator-kredit"
-              className="lg:col-span-6 p-5 sm:p-6 rounded-2xl bg-stone-50 border border-slate-200 flex flex-col justify-between space-y-5"
+              className="lg:col-span-6 p-5 sm:p-6 rounded-3xl bg-white/95 text-slate-900 border border-white/20 shadow-xl flex flex-col justify-between space-y-5"
             >
               <div className="space-y-4">
                 <div className="flex items-start justify-between gap-2">
@@ -341,7 +357,7 @@ export default function WelcomePage({
                       Hitung Estimasi Cicilan Mobil Impian
                     </h2>
                   </div>
-                  <span className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-[10px] font-semibold text-slate-600 shrink-0">
+                  <span className="px-2.5 py-1 rounded-lg bg-slate-900 text-white text-[10px] font-semibold shrink-0">
                     Bunga 4.5% / thn
                   </span>
                 </div>
@@ -354,7 +370,7 @@ export default function WelcomePage({
                     <select
                       value={activeSimCar?.name || ""}
                       onChange={(e) => setSimCarName(e.target.value)}
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-300 font-semibold text-slate-800 focus:outline-none focus:border-red-600"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 border border-slate-300 font-semibold text-slate-800 focus:outline-none focus:border-red-600 focus:bg-white"
                     >
                       {cars.map((c) => (
                         <option key={c.id} value={c.name}>
@@ -395,7 +411,7 @@ export default function WelcomePage({
                           className={`py-2 rounded-xl text-xs font-semibold border transition ${
                             simTenor === t
                               ? "bg-red-600 border-red-600 text-white"
-                              : "bg-white border-slate-200 text-slate-600 hover:bg-stone-100"
+                              : "bg-slate-100 border-slate-200 text-slate-700 hover:bg-slate-200"
                           }`}
                         >
                           {t} Bln
@@ -406,42 +422,40 @@ export default function WelcomePage({
                 </div>
               </div>
 
-              <div className="space-y-3 pt-2">
-                <div className="p-4 rounded-xl bg-gradient-to-r from-slate-900 to-red-950 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                  <div>
-                    <span className="text-[11px] text-red-200 block">
-                      Estimasi Angsuran per Bulan
+              <div className="p-4 rounded-2xl bg-gradient-to-r from-[#0e121a] to-red-950 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <span className="text-[11px] text-red-200 block">
+                    Estimasi Angsuran per Bulan
+                  </span>
+                  <strong className="text-xl sm:text-2xl font-bold">
+                    {formatRupiah(simMonthly)}
+                    <span className="text-xs font-normal text-slate-300">
+                      {" "}
+                      / bulan
                     </span>
-                    <strong className="text-xl sm:text-2xl font-bold">
-                      {formatRupiah(simMonthly)}
-                      <span className="text-xs font-normal text-slate-300">
-                        {" "}
-                        / bulan
-                      </span>
-                    </strong>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={goCustomerAction}
-                    className="px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition shrink-0"
-                  >
-                    <span>Ajukan Kredit</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </button>
+                  </strong>
                 </div>
+                <button
+                  type="button"
+                  onClick={goCustomerAction}
+                  className="px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition shrink-0"
+                >
+                  <span>Ajukan Kredit</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
               </div>
             </div>
 
-            {/* Kanan: Promo & Voucher Eksklusif */}
-            <div className="lg:col-span-6 p-5 sm:p-6 rounded-2xl bg-stone-50 border border-slate-200 flex flex-col justify-between space-y-4">
+            {/* Kanan: Promo & Voucher Eksklusif (dengan Foto JPEG bila ada) */}
+            <div className="lg:col-span-6 p-5 sm:p-6 rounded-3xl bg-white/10 backdrop-blur-md border border-white/15 text-white flex flex-col justify-between space-y-4">
               <div className="space-y-3">
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-red-600 uppercase tracking-wider">
+                    <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-red-400 uppercase tracking-wider">
                       <Gift className="w-3.5 h-3.5" />
                       <span>Penawaran Spesial Showroom</span>
                     </span>
-                    <h2 className="text-lg sm:text-xl font-bold text-slate-900 mt-0.5">
+                    <h2 className="text-lg sm:text-xl font-bold text-white mt-0.5">
                       Voucher Promo &amp; Benefit Pelanggan
                     </h2>
                   </div>
@@ -451,29 +465,40 @@ export default function WelcomePage({
                   {activeVouchers.slice(0, 4).map((v) => (
                     <div
                       key={v.id}
-                      className="p-3.5 rounded-xl bg-white border border-slate-200 hover:border-red-300 transition flex flex-col justify-between gap-2"
+                      className="rounded-2xl bg-[#151b26] border border-white/10 hover:border-red-500/60 transition flex flex-col justify-between overflow-hidden"
                     >
-                      <div>
-                        <div className="flex items-center justify-between gap-1.5">
-                          <span className="px-2 py-0.5 rounded bg-red-50 text-red-700 text-[10px] font-bold">
-                            {v.category}
-                          </span>
-                          <span className="font-mono text-[10px] font-bold text-slate-500">
-                            {v.code}
-                          </span>
+                      {v.image_url && (
+                        <div className="aspect-[16/8] w-full overflow-hidden bg-black border-b border-white/10">
+                          <img
+                            src={v.image_url}
+                            alt={v.title}
+                            className="w-full h-full object-cover"
+                          />
                         </div>
-                        <h3 className="font-bold text-xs text-slate-900 mt-1.5 leading-snug">
-                          {v.title}
-                        </h3>
-                        {v.discount_label && (
-                          <span className="text-[11px] font-bold text-emerald-700 mt-0.5 block">
-                            {v.discount_label}
-                          </span>
-                        )}
+                      )}
+                      <div className="p-3.5 space-y-1.5 flex-1 flex flex-col justify-between">
+                        <div>
+                          <div className="flex items-center justify-between gap-1.5">
+                            <span className="px-2 py-0.5 rounded bg-red-600/20 text-red-300 text-[10px] font-bold">
+                              {v.category}
+                            </span>
+                            <span className="font-mono text-[10px] font-bold text-slate-400">
+                              {v.code}
+                            </span>
+                          </div>
+                          <h3 className="font-bold text-xs text-white mt-1.5 leading-snug">
+                            {v.title}
+                          </h3>
+                          {v.discount_label && (
+                            <span className="text-[11px] font-bold text-emerald-400 mt-0.5 block">
+                              {v.discount_label}
+                            </span>
+                          )}
+                        </div>
+                        <span className="text-[10px] text-slate-400 pt-1">
+                          Berlaku s/d {v.valid_until || "2026-12-31"}
+                        </span>
                       </div>
-                      <span className="text-[10px] text-slate-400">
-                        Berlaku s/d {v.valid_until || "2026-12-31"}
-                      </span>
                     </div>
                   ))}
                 </div>
@@ -482,7 +507,7 @@ export default function WelcomePage({
               <button
                 type="button"
                 onClick={goCustomerAction}
-                className="w-full py-3 rounded-xl bg-slate-900 hover:bg-red-600 text-white text-xs font-semibold inline-flex items-center justify-center gap-2 transition"
+                className="w-full py-3 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-semibold inline-flex items-center justify-center gap-2 transition shadow-lg shadow-red-900/40"
               >
                 <Ticket className="w-4 h-4" />
                 <span>Masuk / Daftar untuk Claim Voucher</span>
@@ -492,65 +517,65 @@ export default function WelcomePage({
           </div>
         </section>
 
-        {/* 3. LAYANAN PELANGGAN TERPADU & AJAKAN AKSI AKHIR */}
-        <section className="max-w-6xl mx-auto px-4 sm:px-8 py-10 sm:py-12 space-y-8">
+        {/* 4. LAYANAN PELANGGAN TERPADU & AJAKAN AKSI AKHIR */}
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-8">
           <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="bg-white p-5 rounded-2xl border border-slate-200 space-y-2">
-              <div className="w-10 h-10 rounded-xl bg-red-50 text-red-600 flex items-center justify-center">
+            <div className="bg-white/90 p-5 rounded-2xl border border-slate-300/70 shadow-sm space-y-2 hover:border-red-400/70 transition">
+              <div className="w-10 h-10 rounded-xl bg-red-600 text-white flex items-center justify-center">
                 <MapPin className="w-5 h-5" />
               </div>
               <h3 className="font-bold text-sm text-slate-900">
                 Lokasi Test Drive Fleksibel
               </h3>
-              <p className="text-xs text-slate-500 leading-relaxed">
+              <p className="text-xs text-slate-600 leading-relaxed">
                 Pilih uji coba di{" "}
                 {activeLocations[0]?.name || "Showroom Kramat Jati"}, area rute
                 kota, atau Home Test Drive langsung ke rumah Anda.
               </p>
             </div>
 
-            <div className="bg-white p-5 rounded-2xl border border-slate-200 space-y-2">
-              <div className="w-10 h-10 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center">
+            <div className="bg-white/90 p-5 rounded-2xl border border-slate-300/70 shadow-sm space-y-2 hover:border-sky-400/70 transition">
+              <div className="w-10 h-10 rounded-xl bg-slate-900 text-sky-400 flex items-center justify-center">
                 <Wrench className="w-5 h-5" />
               </div>
               <h3 className="font-bold text-sm text-slate-900">
                 Booking Servis Tanpa Antre
               </h3>
-              <p className="text-xs text-slate-500 leading-relaxed">
+              <p className="text-xs text-slate-600 leading-relaxed">
                 Atur tanggal, hari, jam servis, dan catatan keluhan unit dari
                 ponsel Anda dengan konfirmasi cepat tim bengkel 3S.
               </p>
             </div>
 
-            <div className="bg-white p-5 rounded-2xl border border-slate-200 space-y-2">
-              <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+            <div className="bg-white/90 p-5 rounded-2xl border border-slate-300/70 shadow-sm space-y-2 hover:border-amber-400/70 transition">
+              <div className="w-10 h-10 rounded-xl bg-slate-900 text-amber-400 flex items-center justify-center">
                 <FileDown className="w-5 h-5" />
               </div>
               <h3 className="font-bold text-sm text-slate-900">
                 E-Brosur Resmi Lengkap
               </h3>
-              <p className="text-xs text-slate-500 leading-relaxed">
+              <p className="text-xs text-slate-600 leading-relaxed">
                 Unduh brosur spesifikasi, varian warna, dan fitur ADAS/WIND tiap
                 model kendaraan dalam format PDF resmi.
               </p>
             </div>
 
-            <div className="bg-white p-5 rounded-2xl border border-slate-200 space-y-2">
-              <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+            <div className="bg-white/90 p-5 rounded-2xl border border-slate-300/70 shadow-sm space-y-2 hover:border-emerald-400/70 transition">
+              <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center">
                 <MessageCircle className="w-5 h-5" />
               </div>
               <h3 className="font-bold text-sm text-slate-900">
                 Konsultasi PIC Resmi
               </h3>
-              <p className="text-xs text-slate-500 leading-relaxed">
-                Terhubung langsung dengan tim Sales, Test Drive Advisor,
-                Sparepart, dan Layanan Darurat Showroom kami.
+              <p className="text-xs text-slate-600 leading-relaxed">
+                Terhubung langsung dengan tim Sales, Test Drive Advisor, Service
+                Advisor, dan Layanan Showroom kami.
               </p>
             </div>
           </div>
 
           {/* Banner CTA Penutup */}
-          <div className="rounded-3xl bg-gradient-to-br from-slate-900 via-slate-800 to-red-950 text-white p-6 sm:p-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6 shadow-md">
+          <div className="rounded-3xl wuling-dark-section border border-slate-800 text-white p-6 sm:p-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6 shadow-2xl shadow-slate-950/25">
             <div className="space-y-2 max-w-2xl">
               <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-[11px] font-semibold text-red-200">
                 <ShieldCheck className="w-3.5 h-3.5 text-red-400" />
@@ -569,10 +594,14 @@ export default function WelcomePage({
             <div className="flex flex-col sm:flex-row gap-3 shrink-0">
               <button
                 type="button"
-                onClick={() => navigateTo(currentUser ? "dashboard" : "register")}
+                onClick={() =>
+                  navigateTo(currentUser ? "dashboard" : "register")
+                }
                 className="px-5 py-3 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 transition"
               >
-                <span>{currentUser ? "Buka Portal Saya" : "Daftar Akun Gratis"}</span>
+                <span>
+                  {currentUser ? "Buka Portal Saya" : "Daftar Akun Gratis"}
+                </span>
                 <ArrowRight className="w-4 h-4" />
               </button>
               {!currentUser && (

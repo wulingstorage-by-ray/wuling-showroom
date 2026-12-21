@@ -54,6 +54,7 @@ import UserSidebar from "./UserSidebar";
 import UserBrochureSection from "./UserBrochureSection";
 import UserServiceBookingSection from "./UserServiceBookingSection";
 import UserVoucherSection from "./UserVoucherSection";
+import ProductVideoShowcase from "./ProductVideoShowcase";
 import { getOfficialBrochureAsset } from "../lib/brochureAssets";
 import ModalPortal from "./ModalPortal";
 import {
@@ -155,9 +156,9 @@ export default function UserPage({
     test_location: selectableTestLocations[0]?.name || "",
   });
 
-  // Form Pengajuan Barang Customer
+  // Form Pengajuan Barang Customer (Khusus Unit Mobil)
   const [orderForm, setOrderForm] = useState({
-    item_type: "Sparepart",
+    item_type: "Mobil",
     item_name: "",
     quantity: 1,
     payment_method: "Cash",
@@ -473,7 +474,7 @@ export default function UserPage({
 
     setMyRequests([savedReq, ...myRequests]);
     setOrderForm({
-      item_type: "Sparepart",
+      item_type: "Mobil",
       item_name: "",
       quantity: 1,
       payment_method: "Cash",
@@ -867,9 +868,7 @@ export default function UserPage({
   const getPageTitle = () => {
     if (activeTab === "beranda") return "Beranda Showroom";
     if (activeTab === "mobil") return "Katalog Produk Mobil";
-    if (activeTab === "sparepart") return "Katalog Sparepart Resmi";
-    if (activeTab === "cek-stok") return "Cek Stok Gudang";
-    if (activeTab === "pengajuan") return "Pengajuan Permintaan Barang";
+    if (activeTab === "pengajuan") return "Pengajuan Pembelian Unit";
     if (activeTab === "booking-servis") return "Booking Servis Kendaraan";
     if (activeTab === "test-drive") return "Reservasi Test Drive";
     if (activeTab === "kupon-voucher") return "Opsi Kupon & Claim Voucher";
@@ -880,7 +879,7 @@ export default function UserPage({
   };
 
   return (
-    <div className="min-h-screen flex bg-stone-50 text-slate-800 print:block print:bg-white print:min-h-0">
+    <div className="min-h-screen flex wuling-shell-bg text-slate-800 print:block print:bg-white print:min-h-0">
       <UserSidebar
         activeTab={activeTab}
         switchTab={switchTab}
@@ -899,14 +898,14 @@ export default function UserPage({
 
       <div className="flex-1 flex flex-col min-w-0">
         {/* HEADER ATAS CUSTOMER */}
-        <header className="sticky top-0 z-20 bg-white/95 backdrop-blur-md border-b border-slate-200 px-3.5 sm:px-8 py-3 sm:py-3.5 print:hidden">
+        <header className="sticky top-0 z-20 bg-[#141923]/95 text-white backdrop-blur-md border-b border-slate-800 px-3.5 sm:px-8 py-3 sm:py-3.5 print:hidden shadow-md shadow-slate-950/15">
           <div className="max-w-6xl mx-auto flex items-center justify-between gap-2 sm:gap-4">
             <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
               {!isSidebarOpen && (
                 <button
                   type="button"
                   onClick={() => setIsSidebarOpen(true)}
-                  className="p-2 rounded-lg border border-slate-200 bg-stone-50 hover:bg-slate-100 text-slate-700 transition flex items-center gap-2 text-xs font-medium shrink-0"
+                  className="p-2 rounded-lg border border-white/15 bg-white/10 hover:bg-white/20 text-white transition flex items-center gap-2 text-xs font-medium shrink-0"
                   title="Tampilkan Sidebar"
                 >
                   <PanelLeftOpen className="w-4 h-4" />
@@ -915,10 +914,10 @@ export default function UserPage({
               )}
 
               <div className="min-w-0 flex-1">
-                <h2 className="font-bold text-sm sm:text-base text-slate-900 leading-tight truncate">
+                <h2 className="font-bold text-sm sm:text-base text-white leading-tight truncate">
                   {getPageTitle()}
                 </h2>
-                <span className="hidden sm:block text-[11px] text-slate-500 truncate">
+                <span className="hidden sm:block text-[11px] text-slate-400 truncate">
                   Showroom Resmi Wuling Jakarta Timur
                 </span>
               </div>
@@ -930,7 +929,7 @@ export default function UserPage({
                 type="button"
                 onClick={handleRefreshUser}
                 disabled={isLoadingUserResources}
-                className="p-2 sm:p-2.5 rounded-xl bg-stone-50 hover:bg-slate-100 border border-slate-200 text-slate-700 transition"
+                className="p-2 sm:p-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-slate-100 transition"
                 title="Muat ulang data & notifikasi"
               >
                 <RefreshCw
@@ -943,8 +942,8 @@ export default function UserPage({
                 onClick={() => switchTab("notifikasi")}
                 className={`relative p-2 sm:p-2.5 rounded-xl border transition ${
                   activeTab === "notifikasi"
-                    ? "bg-red-50 border-red-200 text-red-600"
-                    : "bg-stone-50 hover:bg-red-50 border-slate-200 text-slate-700 hover:text-red-600"
+                    ? "bg-red-600 border-red-500 text-white"
+                    : "bg-white/10 hover:bg-red-600/30 border-white/15 text-slate-100 hover:text-white"
                 }`}
                 title="Notifikasi Balasan Admin"
               >
@@ -956,15 +955,15 @@ export default function UserPage({
                 )}
               </button>
 
-              <div className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-stone-50 border border-slate-200">
+              <div className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/10 border border-white/15">
                 <div className="w-7 h-7 rounded-lg bg-red-600 text-white flex items-center justify-center shrink-0">
                   <UserCircle2 className="w-4 h-4" />
                 </div>
                 <div className="text-left leading-tight">
-                  <span className="text-xs font-bold text-slate-900 block">
+                  <span className="text-xs font-bold text-white block">
                     {currentUser?.name || "Customer"}
                   </span>
-                  <span className="text-[10px] text-slate-500 block">
+                  <span className="text-[10px] text-slate-300 block">
                     {currentUser?.email || "customer@gmail.com"}
                   </span>
                 </div>
@@ -973,7 +972,7 @@ export default function UserPage({
               <button
                 type="button"
                 onClick={handleLogout}
-                className="px-2.5 sm:px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-red-600 text-white text-xs font-semibold flex items-center gap-1.5 transition shrink-0"
+                className="px-2.5 sm:px-3.5 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-semibold flex items-center gap-1.5 transition shrink-0"
                 title="Logout"
               >
                 <LogOut className="w-3.5 h-3.5" />
@@ -994,9 +993,7 @@ export default function UserPage({
         activeTab !== "brosur" ? (
           activeTab === "notifikasi" ? (
             <NotificationListSkeleton count={3} />
-          ) : activeTab === "cek-stok" ? (
-            <TablePanelSkeleton rows={6} />
-          ) : activeTab === "mobil" || activeTab === "sparepart" ? (
+          ) : activeTab === "mobil" ? (
             <CatalogGridSkeleton count={6} />
           ) : (
             <DashboardCardsSkeleton count={2} />
@@ -1120,6 +1117,9 @@ export default function UserPage({
                 </div>
               </div>
             </section>
+
+            {/* Video Resmi Produk Wuling di Beranda User */}
+            <ProductVideoShowcase variant="card" />
 
             <section className="grid sm:grid-cols-3 gap-4">
               <div className="bg-white p-5 rounded-2xl border border-slate-200 flex items-start gap-3.5">
@@ -1416,111 +1416,6 @@ export default function UserPage({
           </section>
         )}
 
-        {/* TAB 3: SPAREPART */}
-        {activeTab === "sparepart" && (
-          <section className="space-y-6">
-            <div className="bg-white p-6 rounded-2xl border border-slate-200 space-y-4">
-              <div>
-                <h2 className="text-xl font-bold text-slate-900">
-                  Katalog Sparepart & Aksesoris Resmi Wuling
-                </h2>
-                <p className="text-xs text-slate-500 mt-1">
-                  Suku cadang asli bergaransi resmi pabrik. Klik Detail untuk
-                  melihat spesifikasi atau mengajukan permintaan barang ke
-                  Admin.
-                </p>
-              </div>
-
-              <div className="flex flex-col md:flex-row gap-4 justify-between items-center pt-2">
-                <div className="flex flex-wrap gap-2 w-full md:w-auto">
-                  {partCategories.map((cat) => (
-                    <button
-                      key={cat}
-                      onClick={() => setSelectedPartCat(cat)}
-                      className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition ${
-                        selectedPartCat === cat
-                          ? "bg-red-600 text-white"
-                          : "bg-stone-100 text-slate-600 hover:bg-slate-200"
-                      }`}
-                    >
-                      {cat}
-                    </button>
-                  ))}
-                </div>
-
-                <div className="relative w-full md:w-72">
-                  <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    placeholder="Cari nama atau kode part..."
-                    value={partSearch}
-                    onChange={(e) => setPartSearch(e.target.value)}
-                    className="w-full pl-9 pr-3.5 py-2 rounded-xl bg-stone-50 border border-slate-200 text-xs focus:outline-none focus:border-red-600"
-                  />
-                </div>
-              </div>
-            </div>
-
-            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
-              {filteredParts.map((part) => (
-                <div
-                  key={part.id}
-                  className="bg-white p-5 rounded-2xl border border-slate-200 flex flex-col justify-between space-y-4 hover:border-red-200 transition"
-                >
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="font-mono text-[11px] font-bold px-2.5 py-0.5 rounded-md bg-stone-100 text-slate-700">
-                        {part.code}
-                      </span>
-                      <span
-                        className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full ${
-                          Number(part.stock) > 0
-                            ? "bg-emerald-50 text-emerald-700"
-                            : "bg-red-50 text-red-600"
-                        }`}
-                      >
-                        {Number(part.stock) > 0
-                          ? `Stok: ${part.stock} Pcs`
-                          : "Stok Habis"}
-                      </span>
-                    </div>
-
-                    <div className="text-[11px] font-medium text-slate-400">
-                      {part.category}
-                    </div>
-                    <h3 className="font-bold text-sm text-slate-900">
-                      {part.name}
-                    </h3>
-                    <p className="text-xs text-slate-500 leading-relaxed">
-                      Suku cadang original Wuling Genuine Parts untuk menjaga
-                      performa optimal dan mempertahankan garansi resmi
-                      kendaraan Anda.
-                    </p>
-                  </div>
-
-                  <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
-                    <div>
-                      <span className="text-[10px] text-slate-400 block">
-                        Harga HET
-                      </span>
-                      <span className="font-bold text-sm text-red-600">
-                        {formatRupiah(part.price)}
-                      </span>
-                    </div>
-                    <button
-                      onClick={() => setSelectedPart(part)}
-                      className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-red-600 text-white text-xs font-semibold flex items-center gap-1.5 transition"
-                    >
-                      <Eye className="w-3.5 h-3.5" />
-                      <span>Detail</span>
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </section>
-        )}
-
         {/* TAB 4: PENGAJUAN PERMINTAAN BARANG KE ADMIN */}
         {activeTab === "pengajuan" && (
           <section className="grid lg:grid-cols-12 gap-8 items-start">
@@ -1559,7 +1454,6 @@ export default function UserPage({
                     }}
                     className="w-full px-3.5 py-2.5 rounded-xl bg-stone-50 border border-slate-300 text-xs font-semibold"
                   >
-                    <option value="Sparepart">Sparepart / Suku Cadang</option>
                     <option value="Mobil">Unit Mobil Showroom</option>
                   </select>
                 </div>
@@ -2563,347 +2457,6 @@ export default function UserPage({
           </section>
         )}
 
-        {/* TAB 7: CEK KETERSEDIAAN STOK GUDANG (MOBIL & SPAREPART) */}
-        {activeTab === "cek-stok" && (() => {
-          const allWarehouseItems = [
-            ...cars.map((c) => ({
-              id: c.id,
-              code: `MBL-${c.id}`,
-              itemType: "Mobil",
-              name: c.name,
-              category: c.category,
-              price: Number(c.price || 0),
-              stock: Number(c.stock || 0),
-              unit: "Unit",
-              location: "CABANG WULING KRAMATJATI",
-            })),
-            ...spareparts.map((p) => ({
-              id: p.id,
-              code: p.code,
-              itemType: "Sparepart",
-              name: p.name,
-              category: p.category,
-              price: Number(p.price || 0),
-              stock: Number(p.stock || 0),
-              unit: "Pcs",
-              location: "CABANG WULING KRAMATJATI",
-            })),
-          ];
-
-          const getStatusLabel = (stock) => {
-            if (stock <= 0) return "Habis";
-            if (stock <= 3) return "Menipis";
-            return "Tersedia";
-          };
-
-          const filteredStock = allWarehouseItems.filter((item) => {
-            const q = stockCheckQuery.trim().toLowerCase();
-            const matchQuery =
-              !q ||
-              item.name.toLowerCase().includes(q) ||
-              item.code.toLowerCase().includes(q) ||
-              item.category.toLowerCase().includes(q);
-            const matchType =
-              stockCheckType === "Semua" || item.itemType === stockCheckType;
-            const status = getStatusLabel(item.stock);
-            const matchStatus =
-              stockCheckStatus === "Semua" || status === stockCheckStatus;
-            return matchQuery && matchType && matchStatus;
-          });
-
-          const readyCarsCount = cars.filter((c) => Number(c.stock) > 0).length;
-          const readyPartsCount = spareparts.filter(
-            (p) => Number(p.stock) > 0,
-          ).length;
-          const lowOrEmptyCount = allWarehouseItems.filter(
-            (i) => i.stock <= 3,
-          ).length;
-
-          return (
-            <section className="space-y-6">
-              <div className="bg-white p-6 rounded-2xl border border-slate-200 space-y-4">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div>
-                    <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2">
-                      <Boxes className="w-5 h-5 text-red-600" />
-                      <span>Cek Ketersediaan Stok Gudang</span>
-                    </h2>
-                    <p className="text-xs text-slate-500 mt-0.5">
-                      Cek langsung ketersediaan unit mobil & suku cadang asli di
-                      Gudang Cabang Wuling Kramat Jati secara real-time.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleRefreshUser}
-                    className="px-4 py-2 rounded-xl bg-stone-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold inline-flex items-center gap-1.5 transition self-start"
-                  >
-                    <RefreshCw className="w-3.5 h-3.5" />
-                    <span>Refresh Stok</span>
-                  </button>
-                </div>
-
-                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-                  <div className="p-4 rounded-xl bg-stone-50 border border-slate-200">
-                    <span className="text-[11px] text-slate-500 block">
-                      Total Item Gudang
-                    </span>
-                    <strong className="text-xl font-bold text-slate-900">
-                      {allWarehouseItems.length} Item
-                    </strong>
-                  </div>
-                  <div className="p-4 rounded-xl bg-emerald-50/70 border border-emerald-200">
-                    <span className="text-[11px] text-emerald-700 block">
-                      Model Mobil Ready
-                    </span>
-                    <strong className="text-xl font-bold text-emerald-800">
-                      {readyCarsCount} / {cars.length}
-                    </strong>
-                  </div>
-                  <div className="p-4 rounded-xl bg-sky-50/70 border border-sky-200">
-                    <span className="text-[11px] text-sky-700 block">
-                      Sparepart Ready
-                    </span>
-                    <strong className="text-xl font-bold text-sky-800">
-                      {readyPartsCount} / {spareparts.length}
-                    </strong>
-                  </div>
-                  <div className="p-4 rounded-xl bg-amber-50/70 border border-amber-200">
-                    <span className="text-[11px] text-amber-800 block">
-                      Stok Menipis / Habis
-                    </span>
-                    <strong className="text-xl font-bold text-amber-900">
-                      {lowOrEmptyCount} Item
-                    </strong>
-                  </div>
-                </div>
-
-                <div className="grid sm:grid-cols-3 gap-3 pt-1">
-                  <div className="relative">
-                    <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                    <input
-                      type="text"
-                      placeholder="Cari kode (WL-...) atau nama barang..."
-                      value={stockCheckQuery}
-                      onChange={(e) => setStockCheckQuery(e.target.value)}
-                      className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-stone-50 border border-slate-200 text-xs focus:outline-none focus:border-red-600 focus:bg-white"
-                    />
-                  </div>
-                  <select
-                    value={stockCheckType}
-                    onChange={(e) => setStockCheckType(e.target.value)}
-                    className="px-3.5 py-2.5 rounded-xl bg-stone-50 border border-slate-200 text-xs font-semibold"
-                  >
-                    <option value="Semua">Semua Jenis (Mobil & Sparepart)</option>
-                    <option value="Mobil">Unit Mobil</option>
-                    <option value="Sparepart">Sparepart</option>
-                  </select>
-                  <select
-                    value={stockCheckStatus}
-                    onChange={(e) => setStockCheckStatus(e.target.value)}
-                    className="px-3.5 py-2.5 rounded-xl bg-stone-50 border border-slate-200 text-xs font-semibold"
-                  >
-                    <option value="Semua">Semua Status Stok</option>
-                    <option value="Tersedia">Tersedia (&gt; 3)</option>
-                    <option value="Menipis">Menipis (&le; 3)</option>
-                    <option value="Habis">Habis / Inden (0)</option>
-                  </select>
-                </div>
-              </div>
-
-              {/* Tampilan Card Mobile (< md) */}
-              <div className="md:hidden space-y-3">
-                {filteredStock.length === 0 ? (
-                  <div className="bg-white rounded-2xl border border-dashed border-slate-200 p-8 text-center text-xs text-slate-400">
-                    Tidak ada item gudang yang sesuai dengan pencarian Anda.
-                  </div>
-                ) : (
-                  filteredStock.map((item) => {
-                    const status = getStatusLabel(item.stock);
-                    return (
-                      <div
-                        key={`mobile-${item.itemType}-${item.code}`}
-                        className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3"
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="space-y-1">
-                            <div className="flex items-center gap-1.5">
-                              <span className="font-mono text-[11px] font-semibold text-slate-500">
-                                {item.code}
-                              </span>
-                              <span
-                                className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${
-                                  item.itemType === "Mobil"
-                                    ? "bg-red-50 text-red-700"
-                                    : "bg-sky-50 text-sky-700"
-                                }`}
-                              >
-                                {item.itemType}
-                              </span>
-                            </div>
-                            <h3 className="font-bold text-sm text-slate-900">
-                              {item.name}
-                            </h3>
-                            <p className="text-[11px] text-slate-400">
-                              {item.category} • {item.location}
-                            </p>
-                          </div>
-                          <span
-                            className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold shrink-0 ${
-                              status === "Tersedia"
-                                ? "bg-emerald-50 text-emerald-700"
-                                : status === "Menipis"
-                                  ? "bg-amber-100 text-amber-800"
-                                  : "bg-red-100 text-red-700"
-                            }`}
-                          >
-                            {status}
-                          </span>
-                        </div>
-
-                        <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-xs">
-                          <span className="font-bold text-red-600">
-                            {formatRupiah(item.price)}
-                          </span>
-                          <span className="font-bold text-slate-900">
-                            {item.itemType === "Mobil"
-                              ? `Status: ${status}`
-                              : `Stok: ${item.stock} ${item.unit}`}
-                          </span>
-                        </div>
-
-                        <button
-                          type="button"
-                          disabled={item.stock === 0}
-                          onClick={() => {
-                            setOrderForm({
-                              item_type: item.itemType,
-                              item_name: item.name,
-                              quantity: 1,
-                              payment_method: "Cash",
-                              customer_note: "",
-                            });
-                            switchTab("pengajuan");
-                          }}
-                          className="w-full min-h-[40px] py-2 rounded-xl bg-red-600 hover:bg-red-700 disabled:opacity-40 text-white text-xs font-semibold transition"
-                        >
-                          {item.stock === 0
-                            ? "Stok Habis"
-                            : "Ajukan Barang Ini"}
-                        </button>
-                      </div>
-                    );
-                  })
-                )}
-              </div>
-
-              {/* Tampilan Tabel Desktop (>= md) */}
-              <div className="hidden md:block bg-white rounded-2xl border border-slate-200 overflow-hidden">
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs">
-                    <thead className="bg-slate-900 text-white">
-                      <tr>
-                        <th className="p-3.5">Kode</th>
-                        <th className="p-3.5">Jenis</th>
-                        <th className="p-3.5">Nama Barang</th>
-                        <th className="p-3.5">Harga</th>
-                        <th className="p-3.5">Stok Tersedia</th>
-                        <th className="p-3.5">Status</th>
-                        <th className="p-3.5 text-right">Aksi</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {filteredStock.length === 0 ? (
-                        <tr>
-                          <td
-                            colSpan={7}
-                            className="p-8 text-center text-slate-400"
-                          >
-                            Tidak ada item gudang yang sesuai dengan pencarian Anda.
-                          </td>
-                        </tr>
-                      ) : (
-                        filteredStock.map((item) => {
-                          const status = getStatusLabel(item.stock);
-                          return (
-                            <tr
-                              key={`${item.itemType}-${item.code}`}
-                              className="hover:bg-stone-50/70"
-                            >
-                              <td className="p-3.5 font-mono font-semibold text-slate-600">
-                                {item.code}
-                              </td>
-                              <td className="p-3.5">
-                                <span
-                                  className={`px-2 py-0.5 rounded-md text-[11px] font-bold ${
-                                    item.itemType === "Mobil"
-                                      ? "bg-red-50 text-red-700"
-                                      : "bg-sky-50 text-sky-700"
-                                  }`}
-                                >
-                                  {item.itemType}
-                                </span>
-                              </td>
-                              <td className="p-3.5">
-                                <div className="font-semibold text-slate-900">
-                                  {item.name}
-                                </div>
-                                <div className="text-[11px] text-slate-400">
-                                  {item.category} • {item.location}
-                                </div>
-                              </td>
-                              <td className="p-3.5 font-semibold text-slate-800">
-                                {formatRupiah(item.price)}
-                              </td>
-                              <td className="p-3.5 font-bold text-slate-900">
-                                {item.itemType === "Mobil"
-                                  ? status
-                                  : `${item.stock} ${item.unit}`}
-                              </td>
-                              <td className="p-3.5">
-                                <span
-                                  className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
-                                    status === "Tersedia"
-                                      ? "bg-emerald-50 text-emerald-700"
-                                      : status === "Menipis"
-                                        ? "bg-amber-100 text-amber-800"
-                                        : "bg-red-100 text-red-700"
-                                  }`}
-                                >
-                                  {status}
-                                </span>
-                              </td>
-                              <td className="p-3.5 text-right">
-                                <button
-                                  type="button"
-                                  disabled={item.stock === 0}
-                                  onClick={() => {
-                                    setOrderForm({
-                                      item_type: item.itemType,
-                                      item_name: item.name,
-                                      quantity: 1,
-                                      payment_method: "Cash",
-                                      customer_note: "",
-                                    });
-                                    switchTab("pengajuan");
-                                  }}
-                                  className="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 disabled:opacity-40 text-white font-semibold transition"
-                                >
-                                  {item.stock === 0 ? "Habis" : "Ajukan"}
-                                </button>
-                              </td>
-                            </tr>
-                          );
-                        })
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            </section>
-          );
-        })()}
-
         {/* TAB: BOOKING SERVIS (LAYANAN PELANGGAN 1-5) */}
         {activeTab === "booking-servis" && (
           <UserServiceBookingSection
@@ -3469,75 +3022,6 @@ export default function UserPage({
         </ModalPortal>
       )}
 
-      {/* MODAL DETAIL SPAREPART */}
-      {selectedPart && (
-        <ModalPortal onClose={() => setSelectedPart(null)}>
-          <div className="bg-white rounded-2xl max-w-md w-full max-h-[90vh] overflow-y-auto border border-slate-200 shadow-xl animate-modal">
-            <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
-              <div>
-                <span className="font-mono text-[11px] font-bold text-red-600 block">
-                  {selectedPart.code}
-                </span>
-                <h4 className="font-bold text-base text-slate-900">
-                  {selectedPart.name}
-                </h4>
-              </div>
-              <button
-                onClick={() => setSelectedPart(null)}
-                className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="p-6 space-y-4 text-xs">
-              <div className="flex items-center justify-between p-3.5 rounded-xl bg-stone-50 border border-slate-200">
-                <span className="text-slate-500">Harga Eceran Tertinggi</span>
-                <span className="text-base font-bold text-red-600">
-                  {formatRupiah(selectedPart.price)}
-                </span>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div className="p-3 rounded-xl bg-stone-50 border border-slate-100">
-                  <span className="text-slate-400 block text-[11px]">
-                    Kategori Komponen
-                  </span>
-                  <span className="font-bold text-slate-800">
-                    {selectedPart.category}
-                  </span>
-                </div>
-                <div className="p-3 rounded-xl bg-stone-50 border border-slate-100">
-                  <span className="text-slate-400 block text-[11px]">
-                    Ketersediaan Gudang
-                  </span>
-                  <span className="font-bold text-emerald-700">
-                    {selectedPart.stock} Pcs Ready
-                  </span>
-                </div>
-              </div>
-
-              <button
-                onClick={() => {
-                  setOrderForm({
-                    item_type: "Sparepart",
-                    item_name: selectedPart.name,
-                    quantity: 1,
-                    payment_method: "Cash",
-                    customer_note: "",
-                  });
-                  setSelectedPart(null);
-                  switchTab("pengajuan");
-                }}
-                className="w-full py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-semibold flex items-center justify-center gap-1.5 transition"
-              >
-                <PackageCheck className="w-4 h-4" />
-                <span>Ajukan Permintaan Barang Ini</span>
-              </button>
-            </div>
-          </div>
-        </ModalPortal>
-      )}
-    </div>
+      </div>
   );
 }

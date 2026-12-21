@@ -184,22 +184,22 @@ export default function AdminDashboard({
         </div>
 
         <div
-          onClick={() => switchAdminTab("stok-sparepart")}
+          onClick={() => switchAdminTab("booking-servis")}
           className="bg-white p-5 rounded-2xl border border-slate-200 hover:border-amber-300 cursor-pointer transition shadow-xs"
         >
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-slate-500">
-              Total Stok Sparepart
+              Booking Servis
             </span>
             <div className="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center">
-              <Wrench className="w-4 h-4" />
+              <ClipboardList className="w-4 h-4" />
             </div>
           </div>
           <p className="text-2xl font-bold text-slate-900 mt-2">
-            {totalSparepartUnits} Pcs
+            {serviceBookings.length} Jadwal
           </p>
-          <p className="text-[11px] text-slate-400 mt-1">
-            Dalam {partCategories.length} kategori gudang
+          <p className="text-[11px] text-amber-600 font-medium mt-1">
+            {pendingServiceCount} menunggu konfirmasi
           </p>
         </div>
 
@@ -291,33 +291,31 @@ export default function AdminDashboard({
         <div className="bg-white p-6 rounded-2xl border border-slate-200 space-y-4">
           <div className="flex items-center justify-between">
             <h3 className="font-bold text-sm text-slate-900">
-              Ringkasan Stok Sparepart per Kategori
+              Ringkasan Status Booking Servis
             </h3>
             <button
-              onClick={() => switchAdminTab("stok-sparepart")}
+              onClick={() => switchAdminTab("booking-servis")}
               className="text-xs font-semibold text-red-600 hover:underline"
             >
-              Kelola Sparepart →
+              Kelola Servis →
             </button>
           </div>
 
           <div className="space-y-2.5">
-            {partCategories.map((cat) => {
-              const partsInCat = spareparts.filter((p) => p.category === cat);
-              const qtySum = partsInCat.reduce(
-                (s, p) => s + Number(p.stock || 0),
-                0,
-              );
+            {["Pending", "Disetujui", "Selesai", "Ditolak"].map((st) => {
+              const count = serviceBookings.filter(
+                (s) => (s.status || "Pending") === st,
+              ).length;
               return (
                 <div
-                  key={cat}
+                  key={st}
                   className="flex items-center justify-between p-2.5 px-3.5 rounded-xl bg-stone-50 border border-slate-100"
                 >
                   <span className="text-xs font-semibold text-slate-700">
-                    {cat}
+                    {st}
                   </span>
                   <span className="px-2.5 py-0.5 rounded-lg bg-white border border-slate-200 text-xs font-bold text-slate-900">
-                    {qtySum} Pcs
+                    {count} Jadwal
                   </span>
                 </div>
               );

@@ -141,8 +141,18 @@ export default function UserVoucherSection({
               return (
                 <div
                   key={v.id}
-                  className="bg-white p-5 rounded-2xl border border-slate-200 hover:border-red-300 transition flex flex-col justify-between gap-4"
+                  className="bg-white rounded-2xl border border-slate-200/90 hover:border-red-400/70 transition flex flex-col justify-between overflow-hidden shadow-sm"
                 >
+                  {v.image_url && (
+                    <div className="aspect-[16/8] w-full overflow-hidden bg-slate-900 border-b border-slate-200">
+                      <img
+                        src={v.image_url}
+                        alt={v.title}
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                  )}
+                  <div className="p-5 flex-1 flex flex-col justify-between gap-4">
                   <div className="space-y-2.5">
                     <div className="flex items-center justify-between gap-2">
                       <span className="px-2.5 py-0.5 rounded-full bg-red-50 text-red-700 text-[11px] font-bold">
@@ -207,6 +217,7 @@ export default function UserVoucherSection({
                       </>
                     )}
                   </button>
+                  </div>
                 </div>
               );
             })}
