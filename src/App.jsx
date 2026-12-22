@@ -33,12 +33,20 @@ import WelcomePage from "./components/WelcomePage";
 import DashboardPage from "./components/DashboardPage";
 import AdminPage from "./components/AdminPage";
 import UserPage from "./components/UserPage";
+import FilmIntroOverlay from "./components/FilmIntroOverlay";
 import WulingLogo from "./components/WulingLogo";
 import ModalPortal from "./components/ModalPortal";
 import { AppBootSkeleton } from "./components/Skeletons";
 
 export default function App() {
   const [activePage, setActivePage] = useState("welcome");
+  const [showFilmIntro, setShowFilmIntro] = useState(() => {
+    try {
+      return sessionStorage.getItem("wuling_intro_seen_v1") !== "1";
+    } catch {
+      return true;
+    }
+  });
   const [cars, setCars] = useState(INITIAL_CARS);
   const [bookings, setBookings] = useState(INITIAL_BOOKINGS);
   const [contacts, setContacts] = useState(() => {
@@ -1099,12 +1107,27 @@ export default function App() {
       </div>
   );
 
+  const finishFilmIntro = () => {
+    setShowFilmIntro(false);
+    try {
+      sessionStorage.setItem("wuling_intro_seen_v1", "1");
+    } catch {
+      // ignore storage errors
+    }
+  };
+
   if (isAppLoading) {
     return <AppBootSkeleton />;
   }
 
+  const shouldDisplayFilmIntro =
+    showFilmIntro && activePage === "welcome" && !currentUser;
+
   return (
     <div className="font-sans antialiased selection:bg-red-600 selection:text-white">
+      {shouldDisplayFilmIntro && (
+        <FilmIntroOverlay onFinish={finishFilmIntro} />
+      )}
       {toast &&
         createPortal(
           <div
