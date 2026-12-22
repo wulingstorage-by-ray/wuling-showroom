@@ -40,13 +40,7 @@ import { AppBootSkeleton } from "./components/Skeletons";
 
 export default function App() {
   const [activePage, setActivePage] = useState("welcome");
-  const [showFilmIntro, setShowFilmIntro] = useState(() => {
-    try {
-      return sessionStorage.getItem("wuling_intro_seen_v1") !== "1";
-    } catch {
-      return true;
-    }
-  });
+  const [showFilmIntro, setShowFilmIntro] = useState(true);
   const [cars, setCars] = useState(INITIAL_CARS);
   const [bookings, setBookings] = useState(INITIAL_BOOKINGS);
   const [contacts, setContacts] = useState(() => {
@@ -253,6 +247,7 @@ export default function App() {
   }, []);
 
   const navigateTo = (page) => {
+    setShowFilmIntro(false);
     if (page === "dashboard" && currentUser) {
       const rolePage = currentUser.role === "admin" ? "admin" : "user";
       setActivePage(rolePage);
@@ -1109,11 +1104,6 @@ export default function App() {
 
   const finishFilmIntro = () => {
     setShowFilmIntro(false);
-    try {
-      sessionStorage.setItem("wuling_intro_seen_v1", "1");
-    } catch {
-      // ignore storage errors
-    }
   };
 
   if (isAppLoading) {
@@ -1154,6 +1144,7 @@ export default function App() {
             currentUser={currentUser}
             navigateTo={navigateTo}
             handleLogout={handleLogout}
+            isIntroActive={shouldDisplayFilmIntro}
           />
         )}
         {activePage === "dashboard" && (

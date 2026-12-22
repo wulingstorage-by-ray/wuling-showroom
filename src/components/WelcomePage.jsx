@@ -39,9 +39,10 @@ export default function WelcomePage({
   currentUser,
   navigateTo,
   handleLogout,
+  isIntroActive = false,
 }) {
   const [featuredCarIndex, setFeaturedCarIndex] = useState(0);
-  const [stageMode, setStageMode] = useState("exterior"); // "exterior" | "film" | "options"
+  const [stageMode, setStageMode] = useState("film"); // "film" | "exterior" | "options"
   const [isDayLighting, setIsDayLighting] = useState(true);
   const [zoomScale, setZoomScale] = useState(1);
   const [isVideoMuted, setIsVideoMuted] = useState(true);
@@ -157,8 +158,8 @@ export default function WelcomePage({
             {/* Single-Line 3-Tab Studio Switcher (No 2-line wrapping!) */}
             <div className="grid grid-cols-3 gap-1 p-1 rounded-full bg-white/10 border border-white/10">
               {[
-                { id: "exterior", label: "Exterior" },
                 { id: "film", label: "Film" },
+                { id: "exterior", label: "Exterior" },
                 { id: "options", label: "Specs" },
               ].map((tab) => (
                 <button
@@ -183,14 +184,22 @@ export default function WelcomePage({
             {stageMode === "film" ? (
               <div className="space-y-2.5">
                 <div className="relative aspect-video w-full rounded-2xl overflow-hidden bg-black border border-white/12">
-                  <iframe
-                    key={`m-${matchedVideo.youtubeId}-${isVideoMuted ? "m" : "u"}`}
-                    src={embedUrl}
-                    title={matchedVideo.youtubeTitle}
-                    className="w-full h-full border-0"
-                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                    allowFullScreen
-                  />
+                  {isIntroActive ? (
+                    <img
+                      src={matchedVideo.poster}
+                      alt={matchedVideo.modelName}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <iframe
+                      key={`m-${matchedVideo.youtubeId}-${isVideoMuted ? "m" : "u"}`}
+                      src={embedUrl}
+                      title={matchedVideo.youtubeTitle}
+                      className="w-full h-full border-0"
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                      allowFullScreen
+                    />
+                  )}
                 </div>
                 <div className="flex items-center justify-between gap-2">
                   <button
@@ -389,14 +398,22 @@ export default function WelcomePage({
             <div className="relative min-h-[700px] flex flex-col justify-between overflow-hidden">
               {stageMode === "film" ? (
                 <div className="absolute inset-0 bg-black">
-                  <iframe
-                    key={`${matchedVideo.youtubeId}-${isVideoMuted ? "m" : "u"}`}
-                    src={embedUrl}
-                    title={matchedVideo.youtubeTitle}
-                    className="w-full h-full border-0"
-                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                    allowFullScreen
-                  />
+                  {isIntroActive ? (
+                    <img
+                      src={matchedVideo.poster}
+                      alt={matchedVideo.modelName}
+                      className="w-full h-full object-cover opacity-75"
+                    />
+                  ) : (
+                    <iframe
+                      key={`${matchedVideo.youtubeId}-${isVideoMuted ? "m" : "u"}`}
+                      src={embedUrl}
+                      title={matchedVideo.youtubeTitle}
+                      className="w-full h-full border-0"
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                      allowFullScreen
+                    />
+                  )}
                   <div className="pointer-events-none absolute inset-x-0 top-0 h-36 bg-gradient-to-b from-black/75 via-black/35 to-transparent" />
                   <div className="pointer-events-none absolute inset-x-0 bottom-0 h-44 bg-gradient-to-t from-black/85 via-black/40 to-transparent" />
                 </div>
@@ -448,8 +465,8 @@ export default function WelcomePage({
 
                 <div className="inline-flex items-center gap-1 p-1 rounded-full studio-glass">
                   {[
-                    { id: "exterior", label: "Exterior" },
                     { id: "film", label: "Official Film" },
+                    { id: "exterior", label: "Exterior" },
                     { id: "options", label: "Specs & Credit" },
                   ].map((tab) => (
                     <button
@@ -504,18 +521,6 @@ export default function WelcomePage({
                 <div className="flex flex-col gap-2">
                   <button
                     type="button"
-                    onClick={() => setStageMode("exterior")}
-                    title="Tampilan Exterior"
-                    className={`w-10 h-10 rounded-xl flex items-center justify-center ${
-                      stageMode === "exterior"
-                        ? "bg-white text-[#141517]"
-                        : "studio-glass-btn text-white"
-                    }`}
-                  >
-                    <Images className="w-4 h-4" />
-                  </button>
-                  <button
-                    type="button"
                     onClick={() => setStageMode("film")}
                     title="Putar Video Resmi Produk"
                     className={`w-10 h-10 rounded-xl flex items-center justify-center ${
@@ -525,6 +530,18 @@ export default function WelcomePage({
                     }`}
                   >
                     <Play className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setStageMode("exterior")}
+                    title="Tampilan Exterior"
+                    className={`w-10 h-10 rounded-xl flex items-center justify-center ${
+                      stageMode === "exterior"
+                        ? "bg-white text-[#141517]"
+                        : "studio-glass-btn text-white"
+                    }`}
+                  >
+                    <Images className="w-4 h-4" />
                   </button>
                   <button
                     type="button"
