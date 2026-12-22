@@ -884,24 +884,25 @@ export default function App() {
     INITIAL_CARS[1];
 
   const renderAuthPage = (mode) => (
-    <div className="min-h-screen wuling-shell-bg text-slate-800 flex items-center justify-center p-4 sm:p-6">
-      <div className="w-full max-w-4xl bg-white/95 backdrop-blur-md border border-slate-300/70 rounded-3xl shadow-2xl shadow-slate-950/20 overflow-hidden grid lg:grid-cols-12">
-        <div className="lg:col-span-6 p-6 sm:p-8 space-y-5">
-            <div className="flex items-center justify-between">
+    <div className="min-h-screen wuling-shell-bg text-slate-800 flex items-center justify-center p-3.5 sm:p-6 overflow-x-clip">
+      <div className="w-full max-w-4xl bg-[#f7f6f3] border border-black/10 rounded-[24px] sm:rounded-[28px] shadow-2xl shadow-black/15 overflow-hidden grid lg:grid-cols-12">
+        <div className="lg:col-span-6 p-5 sm:p-8 space-y-5">
+            <div className="flex items-center justify-between gap-2">
               <button
+                type="button"
                 onClick={() => navigateTo("welcome")}
-                className="text-xs font-medium text-slate-500 hover:text-slate-900"
+                className="min-h-[44px] -ml-2 px-2.5 rounded-xl text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-black/5 inline-flex items-center transition"
               >
-                ← Kembali ke Welcome
+                ← Kembali ke Showroom
               </button>
               <WulingLogo className="h-5 sm:h-6 w-auto object-contain shrink-0" />
             </div>
 
             <div>
-              <h2 className="text-2xl font-bold text-slate-900">
+              <h2 className="font-display text-2xl font-semibold text-[#16171a]">
             {mode === "login" ? "Masuk ke Akun" : "Buat Akun Baru"}
           </h2>
-          <p className="text-xs text-slate-500 mt-1">
+          <p className="text-xs text-slate-600 mt-1 leading-relaxed">
             {mode === "login"
               ? "Masukkan email dan password terdaftar atau gunakan akun Google Anda."
               : "Lengkapi data di bawah ini untuk membuat akun Wuling Motors."}
@@ -925,7 +926,7 @@ export default function App() {
                 onChange={(e) =>
                   setAuthForm({ ...authForm, fullName: e.target.value })
                 }
-                className="w-full px-3.5 py-2.5 rounded-xl bg-stone-50 border border-slate-300 text-sm focus:outline-none focus:border-red-600 focus:bg-white"
+                className="w-full min-h-[46px] px-4 py-3 rounded-xl bg-white border border-black/15 text-base sm:text-sm focus:outline-none focus:border-[#141517]"
               />
             </div>
           )}
@@ -942,7 +943,7 @@ export default function App() {
               onChange={(e) =>
                 setAuthForm({ ...authForm, email: e.target.value })
               }
-              className="w-full px-3.5 py-2.5 rounded-xl bg-stone-50 border border-slate-300 text-sm focus:outline-none focus:border-red-600 focus:bg-white"
+              className="w-full min-h-[46px] px-4 py-3 rounded-xl bg-white border border-black/15 text-base sm:text-sm focus:outline-none focus:border-[#141517]"
             />
           </div>
 
@@ -960,13 +961,14 @@ export default function App() {
                 onChange={(e) =>
                   setAuthForm({ ...authForm, password: e.target.value })
                 }
-                className="w-full pl-3.5 pr-10 py-2.5 rounded-xl bg-stone-50 border border-slate-300 text-sm focus:outline-none focus:border-red-600 focus:bg-white"
+                className="w-full min-h-[46px] pl-4 pr-12 py-3 rounded-xl bg-white border border-black/15 text-base sm:text-sm focus:outline-none focus:border-[#141517]"
               />
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 transition"
+                className="absolute right-1 top-1/2 -translate-y-1/2 w-10 h-10 rounded-lg flex items-center justify-center text-slate-500 hover:text-slate-900 transition"
                 title={showPassword ? "Sembunyikan password" : "Lihat password"}
+                aria-label={showPassword ? "Sembunyikan password" : "Lihat password"}
               >
                 {showPassword ? (
                   <EyeOff className="w-4 h-4" />
@@ -977,12 +979,12 @@ export default function App() {
             </div>
           </div>
 
-          <p className="text-[11px] text-slate-500 leading-relaxed">
+          <p className="text-xs text-slate-600 leading-relaxed">
             Dengan {mode === "login" ? "masuk" : "mendaftar"}, Anda menyetujui{" "}
             <button
               type="button"
               onClick={() => setIsPrivacyModalOpen(true)}
-              className="text-red-600 font-semibold underline hover:text-red-700"
+              className="py-1 text-red-600 font-semibold underline hover:text-red-700"
             >
               Kebijakan Privasi
             </button>{" "}
@@ -992,7 +994,7 @@ export default function App() {
           <button
             type="submit"
             disabled={isAuthSubmitting}
-            className="w-full py-3 rounded-xl bg-red-600 hover:bg-red-700 disabled:opacity-60 text-white font-semibold text-sm transition"
+            className="w-full min-h-[46px] py-3 rounded-full bg-[#141517] hover:bg-red-600 disabled:opacity-60 text-white font-semibold text-sm transition"
           >
             {isAuthSubmitting
               ? "Memproses..."
@@ -1003,17 +1005,17 @@ export default function App() {
         </form>
 
         <div className="relative flex items-center py-1">
-          <div className="flex-grow border-t border-slate-200" />
-          <span className="shrink mx-3 text-[11px] font-medium text-slate-400">
+          <div className="flex-grow border-t border-black/10" />
+          <span className="shrink mx-3 text-[11px] font-medium text-slate-500">
             atau
           </span>
-          <div className="flex-grow border-t border-slate-200" />
+          <div className="flex-grow border-t border-black/10" />
         </div>
 
         <button
           type="button"
           onClick={handleGoogleLogin}
-          className="w-full py-2.5 px-4 rounded-xl bg-white hover:bg-stone-50 border border-slate-300 text-slate-800 font-semibold text-xs flex items-center justify-center gap-2.5 transition"
+          className="w-full min-h-[46px] py-3 px-4 rounded-full bg-white hover:bg-stone-100 border border-black/15 text-slate-800 font-semibold text-xs flex items-center justify-center gap-2.5 transition"
         >
           <svg className="w-4 h-4" viewBox="0 0 24 24" aria-hidden="true">
             <path
@@ -1036,13 +1038,14 @@ export default function App() {
           <span>Masuk dengan Akun Google</span>
         </button>
 
-        <div className="text-center text-xs text-slate-500">
+        <div className="text-center text-xs text-slate-600 pt-1">
           {mode === "login" ? (
             <>
               Belum punya akun?{" "}
               <button
+                type="button"
                 onClick={() => navigateTo("register")}
-                className="text-red-600 font-semibold hover:underline"
+                className="inline-flex items-center min-h-[36px] px-1.5 text-red-600 font-semibold hover:underline"
               >
                 Register di sini
               </button>
@@ -1051,8 +1054,9 @@ export default function App() {
             <>
               Sudah punya akun?{" "}
               <button
+                type="button"
                 onClick={() => navigateTo("login")}
-                className="text-red-600 font-semibold hover:underline"
+                className="inline-flex items-center min-h-[36px] px-1.5 text-red-600 font-semibold hover:underline"
               >
                 Login di sini
               </button>
@@ -1062,30 +1066,30 @@ export default function App() {
           </div>
 
           {/* Foto Mobil Wuling di samping form Login / Register */}
-          <div className="lg:col-span-6 relative bg-slate-900 min-h-[240px] lg:min-h-[540px] flex flex-col justify-end overflow-hidden order-first lg:order-last">
+          <div className="lg:col-span-6 relative bg-[#141517] min-h-[200px] sm:min-h-[240px] lg:min-h-[540px] flex flex-col justify-end overflow-hidden order-first lg:order-last">
             <img
               src={authShowcaseCar?.image}
               alt={authShowcaseCar?.name || "Mobil Wuling Motors"}
               className="absolute inset-0 w-full h-full object-cover"
             />
-            <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-900/35 to-slate-900/15" />
+            <div className="absolute inset-0 bg-gradient-to-t from-black/92 via-black/55 to-black/20" />
 
-            <div className="relative z-10 p-6 sm:p-8 text-white space-y-2.5">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-red-600 text-white text-[11px] font-bold tracking-wide shadow-xs">
+            <div className="relative z-10 p-5 sm:p-8 text-white space-y-2">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full studio-glass text-white text-[11px] font-medium">
                 Showroom Wuling • Jakarta Timur
               </span>
-              <h3 className="text-xl sm:text-2xl font-bold leading-snug">
+              <h3 className="font-display text-xl sm:text-2xl font-semibold leading-snug">
                 {authShowcaseCar?.name || "Wuling Motors Indonesia"}
               </h3>
-              <p className="text-xs text-slate-200 leading-relaxed line-clamp-2">
+              <p className="hidden sm:block text-xs text-white/80 leading-relaxed line-clamp-2">
                 {authShowcaseCar?.description ||
                   "Nikmati pengalaman berkendara mobil listrik dan keluarga modern bersama Dealer Resmi 3S Wuling Motors."}
               </p>
-              <div className="pt-1 flex flex-wrap items-center gap-2 text-[11px] text-slate-300 font-medium">
-                <span className="px-2.5 py-1 rounded-lg bg-white/10 border border-white/15 backdrop-blur-xs">
+              <div className="pt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-white/85 font-medium">
+                <span className="px-2.5 py-1 rounded-full bg-white/15 border border-white/15 backdrop-blur-xs">
                   {authShowcaseCar?.category || "Electric Vehicle"}
                 </span>
-                <span className="px-2.5 py-1 rounded-lg bg-white/10 border border-white/15 backdrop-blur-xs">
+                <span className="px-2.5 py-1 rounded-full bg-white/15 border border-white/15 backdrop-blur-xs">
                   {authShowcaseCar?.range_or_engine || "EV Ready"}
                 </span>
               </div>

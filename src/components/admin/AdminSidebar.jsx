@@ -34,7 +34,7 @@ export default function AdminSidebar({
       )}
 
       <aside
-        className={`fixed lg:sticky top-0 left-0 z-40 h-screen bg-[#141517] text-white/80 border-r border-white/10 flex flex-col justify-between transition-all duration-300 shrink-0 overflow-hidden print:hidden ${
+        className={`fixed lg:sticky top-0 left-0 z-40 h-[100dvh] bg-[#141517] text-white/80 border-r border-white/10 flex flex-col justify-between transition-all duration-300 shrink-0 overflow-hidden print:hidden ${
           isSidebarOpen
             ? "w-64 translate-x-0"
             : "w-0 -translate-x-full lg:translate-x-0 lg:w-0 border-r-0"
@@ -54,7 +54,7 @@ export default function AdminSidebar({
 
               <button
                 onClick={() => setIsSidebarOpen(false)}
-                className="p-1.5 rounded-lg text-slate-400 hover:bg-white/10 hover:text-white"
+                className="w-10 h-10 rounded-xl flex items-center justify-center text-slate-300 hover:bg-white/10 hover:text-white shrink-0"
                 title="Sembunyikan Sidebar"
               >
                 <PanelLeftClose className="w-4 h-4" />

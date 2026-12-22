@@ -17,6 +17,10 @@ export default function DashboardPage({
       ? cars
       : cars.filter((car) => car.category === selectedCategory);
 
+  const showroomPhotoFallback =
+    cars?.[0]?.image ||
+    "https://images.unsplash.com/photo-1560958089-b8a1929cea89?auto=format&fit=crop&w=1200&q=80";
+
   return (
     <PublicSidebarLayout
       activePage="dashboard"
@@ -25,10 +29,10 @@ export default function DashboardPage({
       handleLogout={handleLogout}
       headerSubtitle="Profile Cabang Jakarta Timur"
     >
-      <main className="max-w-[1380px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-12 animate-enter">
-        {/* Profil Cabang: Matte Architectural Studio Header */}
-        <section className="bg-[#141517] text-white p-6 sm:p-10 rounded-[28px] border border-white/10 shadow-[0_24px_70px_rgba(0,0,0,0.28)] space-y-8">
-          <div className="grid lg:grid-cols-12 gap-8 items-center">
+      <main className="max-w-[1380px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-12 space-y-10 sm:space-y-12 animate-enter">
+        {/* Profil Cabang */}
+        <section className="bg-[#141517] text-white p-5 sm:p-10 rounded-[24px] sm:rounded-[28px] border border-white/10 shadow-[0_24px_70px_rgba(0,0,0,0.28)] space-y-7 sm:space-y-8">
+          <div className="grid lg:grid-cols-12 gap-6 lg:gap-8 items-center">
             <div className="lg:col-span-6 space-y-4">
               <h1 className="font-display text-2xl sm:text-4xl font-semibold tracking-tight leading-tight">
                 Wuling Motors Jakarta Timur
@@ -40,7 +44,7 @@ export default function DashboardPage({
                 pengisian daya cepat (EV Fast Charging) sejak 2017.
               </p>
 
-              <div className="grid sm:grid-cols-2 gap-3 pt-2">
+              <div className="grid sm:grid-cols-2 gap-3 pt-1">
                 <div className="flex items-start gap-3 p-4 rounded-2xl bg-white/[0.05] border border-white/10">
                   <MapPin className="w-4 h-4 text-white/70 shrink-0 mt-0.5" />
                   <div>
@@ -71,8 +75,13 @@ export default function DashboardPage({
             <div className="lg:col-span-6">
               <div className="rounded-2xl overflow-hidden border border-white/12 aspect-[16/10] bg-black">
                 <img
-                  src="https://images.unsplash.com/photo-1562141961-b5d1855d7f30?auto=format&fit=crop&w=1200&q=80"
-                  alt="Gedung Showroom Wuling"
+                  src="https://images.unsplash.com/photo-1580273916550-e323be2ae537?auto=format&fit=crop&w=1200&q=80"
+                  alt="Showroom Wuling Motors Jakarta Timur"
+                  onError={(e) => {
+                    if (e.currentTarget.src !== showroomPhotoFallback) {
+                      e.currentTarget.src = showroomPhotoFallback;
+                    }
+                  }}
                   className="w-full h-full object-cover"
                 />
               </div>
@@ -95,10 +104,10 @@ export default function DashboardPage({
                 href="https://maps.app.goo.gl/K7vfM6yXvgQUVwws9"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="self-start sm:self-center px-4 py-2 rounded-full bg-white text-[#141517] hover:bg-white/90 text-xs font-semibold inline-flex items-center gap-1.5 transition shrink-0"
+                className="self-start sm:self-center min-h-[44px] px-5 py-2.5 rounded-full bg-white text-[#141517] hover:bg-white/90 text-xs font-semibold inline-flex items-center gap-1.5 transition shrink-0"
               >
                 <span>Buka Rute Maps</span>
-                <ArrowUpRight className="w-3.5 h-3.5" />
+                <ArrowUpRight className="w-4 h-4" />
               </a>
             </div>
 
@@ -129,25 +138,27 @@ export default function DashboardPage({
               </p>
             </div>
 
-            <div className="inline-flex flex-wrap gap-1.5 p-1 rounded-full bg-black/[0.06]">
-              {["Semua", "Electric Vehicle", "SUV", "MPV"].map((cat) => (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => setSelectedCategory(cat)}
-                  className={`px-4 py-1.5 rounded-full text-xs font-medium transition ${
-                    selectedCategory === cat
-                      ? "bg-[#141517] text-white font-semibold"
-                      : "text-[#3f4249] hover:text-[#141517]"
-                  }`}
-                >
-                  {cat}
-                </button>
-              ))}
+            <div className="w-full sm:w-auto overflow-x-auto no-scrollbar">
+              <div className="inline-flex gap-1.5 p-1 rounded-full bg-black/[0.06]">
+                {["Semua", "Electric Vehicle", "SUV", "MPV"].map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setSelectedCategory(cat)}
+                    className={`min-h-[40px] px-4 py-2 rounded-full text-xs font-medium whitespace-nowrap transition ${
+                      selectedCategory === cat
+                        ? "bg-[#141517] text-white font-semibold"
+                        : "text-[#3f4249] hover:text-[#141517]"
+                    }`}
+                  >
+                    {cat}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 
-          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
             {filteredCars.map((car) => (
               <div
                 key={car.id}

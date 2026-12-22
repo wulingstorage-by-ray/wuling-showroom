@@ -93,7 +93,6 @@ export default function WelcomePage({
     navigateTo(currentUser ? "dashboard" : "login");
   };
 
-  // Pick 3 dock cards so they represent real showroom models
   const dockCars =
     cars.length >= 3
       ? [
@@ -117,16 +116,277 @@ export default function WelcomePage({
       headerSubtitle="Showroom Jakarta Timur"
     >
       <main className="flex-1">
-        {/* 1. ARCHITECTURAL AUTOMOTIVE STUDIO STAGE (INSPIRED BY LUXURY CONFIGURATOR) */}
-        <section className="relative w-full bg-[#141517] px-3 sm:px-6 lg:px-8 pt-4 pb-8 sm:pb-10">
+        {/* 1. ARCHITECTURAL AUTOMOTIVE STUDIO STAGE */}
+        <section className="relative w-full bg-[#141517] px-3 sm:px-6 lg:px-8 pt-3 sm:pt-4 pb-6 sm:pb-10">
+          {/* ============ MOBILE & TABLET STUDIO LAYOUT (< lg) ============ */}
+          <div className="lg:hidden max-w-2xl mx-auto rounded-[24px] overflow-hidden bg-[#1a1c20] border border-white/12 shadow-[0_20px_50px_rgba(0,0,0,0.45)] text-white p-4 space-y-4">
+            {/* Header Info & Day/Night */}
+            {featuredCar && (
+              <div className="flex items-start justify-between gap-3">
+                <div className="space-y-1 min-w-0">
+                  <h1 className="font-display text-2xl font-semibold tracking-tight text-white leading-tight">
+                    {featuredCar.name}
+                  </h1>
+                  <p className="text-xs text-white/70 leading-snug">
+                    {featuredCar.category} | {featuredCar.range_or_engine} |{" "}
+                    {Number(featuredCar.stock) > 0 ? "Ready" : "Inden"}
+                  </p>
+                  <p className="text-sm font-semibold text-white pt-0.5">
+                    {formatRupiah(featuredCar.price)}{" "}
+                    <span className="text-xs text-white/60 font-normal">
+                      OTR Jakarta
+                    </span>
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setIsDayLighting((prev) => !prev)}
+                  aria-label="Ubah pencahayaan studio"
+                  className="min-w-[44px] min-h-[44px] rounded-full bg-white/10 border border-white/15 flex items-center justify-center text-white shrink-0"
+                >
+                  {isDayLighting ? (
+                    <Sun className="w-4 h-4" />
+                  ) : (
+                    <Moon className="w-4 h-4" />
+                  )}
+                </button>
+              </div>
+            )}
+
+            {/* Single-Line 3-Tab Studio Switcher (No 2-line wrapping!) */}
+            <div className="grid grid-cols-3 gap-1 p-1 rounded-full bg-white/10 border border-white/10">
+              {[
+                { id: "exterior", label: "Exterior" },
+                { id: "film", label: "Film" },
+                { id: "options", label: "Specs" },
+              ].map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => {
+                    setStageMode(tab.id);
+                    setZoomScale(1);
+                  }}
+                  className={`min-h-[40px] px-2 rounded-full text-xs font-medium whitespace-nowrap transition ${
+                    stageMode === tab.id
+                      ? "bg-white text-[#141517] font-semibold"
+                      : "text-white/80 hover:text-white"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Dedicated Media Stage Frame (Clean 16:9 / 16:10 — zero occlusion!) */}
+            {stageMode === "film" ? (
+              <div className="space-y-2.5">
+                <div className="relative aspect-video w-full rounded-2xl overflow-hidden bg-black border border-white/12">
+                  <iframe
+                    key={`m-${matchedVideo.youtubeId}-${isVideoMuted ? "m" : "u"}`}
+                    src={embedUrl}
+                    title={matchedVideo.youtubeTitle}
+                    className="w-full h-full border-0"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                    allowFullScreen
+                  />
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setIsVideoMuted((prev) => !prev)}
+                    className="min-h-[42px] px-3.5 py-2 rounded-full bg-white/10 border border-white/15 text-xs font-medium text-white inline-flex items-center gap-1.5"
+                  >
+                    {isVideoMuted ? (
+                      <>
+                        <VolumeX className="w-4 h-4" />
+                        <span>Aktifkan Suara</span>
+                      </>
+                    ) : (
+                      <>
+                        <Volume2 className="w-4 h-4" />
+                        <span>Bisukan</span>
+                      </>
+                    )}
+                  </button>
+                  <a
+                    href={`https://www.youtube.com/watch?v=${matchedVideo.youtubeId}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="min-h-[42px] px-4 py-2 rounded-full bg-white text-[#141517] text-xs font-semibold inline-flex items-center gap-1.5"
+                  >
+                    <span>YouTube</span>
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                </div>
+              </div>
+            ) : stageMode === "options" && featuredCar ? (
+              <div className="rounded-2xl bg-white/[0.06] border border-white/12 p-4 space-y-4 animate-fade">
+                <p className="text-xs text-white/80 leading-relaxed">
+                  {featuredCar.description}
+                </p>
+                <div className="grid grid-cols-2 gap-2.5 text-xs">
+                  <div className="p-3 rounded-xl bg-white/[0.06] border border-white/10">
+                    <span className="text-white/55 block text-[11px]">
+                      Daya / Mesin
+                    </span>
+                    <span className="font-semibold text-white mt-0.5 block">
+                      {featuredCar.range_or_engine}
+                    </span>
+                  </div>
+                  <div className="p-3 rounded-xl bg-white/[0.06] border border-white/10">
+                    <span className="text-white/55 block text-[11px]">
+                      Transmisi
+                    </span>
+                    <span className="font-semibold text-white mt-0.5 block">
+                      {featuredCar.transmission}
+                    </span>
+                  </div>
+                  <div className="p-3 rounded-xl bg-white/[0.06] border border-white/10">
+                    <span className="text-white/55 block text-[11px]">
+                      Kapasitas
+                    </span>
+                    <span className="font-semibold text-white mt-0.5 block">
+                      {featuredCar.seats}
+                    </span>
+                  </div>
+                  <div className="p-3 rounded-xl bg-white/[0.06] border border-white/10">
+                    <span className="text-white/55 block text-[11px]">
+                      Status Unit
+                    </span>
+                    <span className="font-semibold text-emerald-300 mt-0.5 block">
+                      {Number(featuredCar.stock) > 0 ? "Unit Ready" : "Inden"}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              featuredCar && (
+                <div className="relative aspect-[16/10] w-full rounded-2xl overflow-hidden bg-black border border-white/12">
+                  <img
+                    key={`m-${featuredCar.id}`}
+                    src={featuredCar.image}
+                    alt={featuredCar.name}
+                    className={`w-full h-full object-cover animate-fade transition duration-300 ${
+                      isDayLighting ? "brightness-100" : "brightness-75 contrast-110"
+                    }`}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setIsFullscreenModal(true)}
+                    aria-label="Perbesar tampilan"
+                    className="absolute top-2.5 right-2.5 w-10 h-10 rounded-full studio-glass-btn text-white flex items-center justify-center"
+                  >
+                    <Maximize2 className="w-4 h-4" />
+                  </button>
+
+                  {/* Carousel Prev / Next Pill (44px height) */}
+                  <div className="absolute bottom-2.5 left-1/2 -translate-x-1/2 inline-flex items-center gap-1 p-1 rounded-full studio-glass text-white">
+                    <button
+                      type="button"
+                      onClick={goPrev}
+                      aria-label="Unit sebelumnya"
+                      className="w-10 h-9 rounded-full hover:bg-white/15 flex items-center justify-center transition"
+                    >
+                      <ChevronLeft className="w-4 h-4" />
+                    </button>
+                    <span className="text-xs font-medium text-white/90 px-1.5 tabular-nums">
+                      {safeIdx + 1} / {cars.length || 1}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={goNext}
+                      aria-label="Unit berikutnya"
+                      className="w-10 h-9 rounded-full hover:bg-white/15 flex items-center justify-center transition"
+                    >
+                      <ChevronRight className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              )
+            )}
+
+            {/* Primary Mobile Action Row (Visible immediately without scrolling) */}
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={goCustomerAction}
+                className="min-h-[44px] px-4 py-2.5 rounded-full bg-white text-[#141517] hover:bg-white/90 text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition"
+              >
+                <Calendar className="w-3.5 h-3.5 shrink-0" />
+                <span>Booking Test Drive</span>
+              </button>
+              <a
+                href="#kalkulator-kredit"
+                onClick={() => featuredCar && setSimCarName(featuredCar.name)}
+                className="min-h-[44px] px-4 py-2.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-white text-xs font-medium inline-flex items-center justify-center transition"
+              >
+                Simulasi Kredit
+              </a>
+            </div>
+
+            {/* Horizontal Swipeable Dock Strip on Mobile */}
+            <div className="space-y-2 pt-1">
+              <div className="flex items-center justify-between text-[11px] text-white/55 px-0.5">
+                <span>Pilih Model Showroom</span>
+                <span>Geser →</span>
+              </div>
+              <div className="flex gap-3 overflow-x-auto snap-x snap-mandatory pb-1 no-scrollbar">
+                {cars.map((car, idx) => {
+                  const isSelected = idx === safeIdx;
+                  return (
+                    <button
+                      key={`m-dock-${car.id}`}
+                      type="button"
+                      onClick={() => {
+                        setFeaturedCarIndex(idx);
+                        setSimCarName(car.name);
+                        if (stageMode === "film") setStageMode("exterior");
+                      }}
+                      className={`w-[76%] sm:w-[46%] shrink-0 snap-start rounded-2xl p-3 text-left flex flex-col justify-between gap-2.5 bg-white/[0.06] border transition ${
+                        isSelected
+                          ? "border-white/60 bg-white/[0.11]"
+                          : "border-white/12"
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <span className="font-display text-sm font-semibold text-white block truncate">
+                            {car.name}
+                          </span>
+                          <span className="text-[11px] text-white/60 block truncate">
+                            {car.range_or_engine}
+                          </span>
+                        </div>
+                        <span className="w-7 h-7 rounded-full bg-white/10 text-white flex items-center justify-center shrink-0">
+                          <ArrowUpRight className="w-3.5 h-3.5" />
+                        </span>
+                      </div>
+                      <div className="relative rounded-xl overflow-hidden aspect-[16/8] bg-black/50 border border-white/10">
+                        <img
+                          src={car.image}
+                          alt={car.name}
+                          className="w-full h-full object-cover"
+                        />
+                        <span className="absolute bottom-2 left-2 px-2.5 py-0.5 rounded-full bg-black/70 text-[10px] font-medium text-white">
+                          {formatRupiah(car.price)}
+                        </span>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          {/* ============ DESKTOP ARCHITECTURAL STUDIO STAGE (>= lg) ============ */}
           <div
-            className={`relative max-w-[1380px] mx-auto rounded-[28px] overflow-hidden border border-white/12 shadow-[0_30px_90px_rgba(0,0,0,0.55)] transition-colors duration-500 ${
+            className={`hidden lg:block relative max-w-[1380px] mx-auto rounded-[28px] overflow-hidden border border-white/12 shadow-[0_30px_90px_rgba(0,0,0,0.55)] transition-colors duration-500 ${
               isDayLighting ? "bg-[#c8c3ba]" : "bg-[#111317]"
             }`}
           >
-            {/* Stage Visual Surface */}
-            <div className="relative min-h-[560px] sm:min-h-[640px] lg:min-h-[700px] flex flex-col justify-between overflow-hidden">
-              {/* Background Media: Full-Bleed Vehicle Photo or Official Film */}
+            <div className="relative min-h-[700px] flex flex-col justify-between overflow-hidden">
               {stageMode === "film" ? (
                 <div className="absolute inset-0 bg-black">
                   <iframe
@@ -149,10 +409,11 @@ export default function WelcomePage({
                       alt={featuredCar.name}
                       style={{ transform: `scale(${zoomScale})` }}
                       className={`w-full h-full object-cover transition-transform duration-500 ease-out animate-fade ${
-                        isDayLighting ? "brightness-[0.94]" : "brightness-[0.68] contrast-[1.08]"
+                        isDayLighting
+                          ? "brightness-[0.94]"
+                          : "brightness-[0.68] contrast-[1.08]"
                       }`}
                     />
-                    {/* Architectural studio vignette for legible HUD without obscuring the car */}
                     <div
                       className={`absolute inset-0 transition-opacity duration-500 ${
                         isDayLighting
@@ -164,20 +425,19 @@ export default function WelcomePage({
                 )
               )}
 
-              {/* TOP STUDIO HUD: Vehicle Title (Left), Mode Pill Tabs (Center), Lighting Toggle (Right) */}
-              <div className="relative z-20 p-5 sm:p-8 flex flex-col lg:flex-row lg:items-start justify-between gap-4">
-                {/* Left: Clean Model Title & Pipe-Separated Spec Line */}
+              {/* TOP STUDIO HUD */}
+              <div className="relative z-20 p-8 flex items-start justify-between gap-4">
                 {featuredCar && (
                   <div className="space-y-1 max-w-md">
-                    <h1 className="font-display text-2xl sm:text-4xl font-semibold tracking-tight text-white leading-none">
+                    <h1 className="font-display text-4xl font-semibold tracking-tight text-white leading-none">
                       {featuredCar.name}
                     </h1>
-                    <p className="text-xs sm:text-sm text-white/80 font-normal">
+                    <p className="text-sm text-white/80 font-normal">
                       {featuredCar.category} | {featuredCar.range_or_engine} |{" "}
                       {featuredCar.transmission} |{" "}
                       {Number(featuredCar.stock) > 0 ? "Ready" : "Inden"}
                     </p>
-                    <p className="text-sm sm:text-base font-medium text-white/95 pt-1">
+                    <p className="text-base font-medium text-white/95 pt-1">
                       {formatRupiah(featuredCar.price)}{" "}
                       <span className="text-xs text-white/65 font-normal">
                         OTR Jakarta
@@ -186,8 +446,7 @@ export default function WelcomePage({
                   </div>
                 )}
 
-                {/* Center: 3-Tab Studio Switcher (Exterior / Official Film / Spec & Harga) */}
-                <div className="self-start lg:self-auto inline-flex items-center gap-1 p-1 rounded-full studio-glass">
+                <div className="inline-flex items-center gap-1 p-1 rounded-full studio-glass">
                   {[
                     { id: "exterior", label: "Exterior" },
                     { id: "film", label: "Official Film" },
@@ -200,7 +459,7 @@ export default function WelcomePage({
                         setStageMode(tab.id);
                         setZoomScale(1);
                       }}
-                      className={`px-4 sm:px-5 py-1.5 rounded-full text-xs font-medium transition ${
+                      className={`px-5 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition ${
                         stageMode === tab.id
                           ? "bg-white text-[#141517] font-semibold"
                           : "text-white/80 hover:text-white"
@@ -211,8 +470,7 @@ export default function WelcomePage({
                   ))}
                 </div>
 
-                {/* Right: Day / Night Lighting Toggle (Exact Configurator Detail) */}
-                <div className="hidden lg:flex items-center gap-2">
+                <div className="flex items-center gap-2">
                   <button
                     type="button"
                     onClick={() => setIsDayLighting((prev) => !prev)}
@@ -221,14 +479,18 @@ export default function WelcomePage({
                   >
                     <span
                       className={`w-7 h-7 rounded-full flex items-center justify-center transition ${
-                        !isDayLighting ? "bg-white text-[#141517]" : "text-white/70"
+                        !isDayLighting
+                          ? "bg-white text-[#141517]"
+                          : "text-white/70"
                       }`}
                     >
                       <Moon className="w-3.5 h-3.5" />
                     </span>
                     <span
                       className={`w-7 h-7 rounded-full flex items-center justify-center transition ${
-                        isDayLighting ? "bg-white text-[#141517]" : "text-white/70"
+                        isDayLighting
+                          ? "bg-white text-[#141517]"
+                          : "text-white/70"
                       }`}
                     >
                       <Sun className="w-3.5 h-3.5" />
@@ -237,18 +499,17 @@ export default function WelcomePage({
                 </div>
               </div>
 
-              {/* MIDDLE STAGE OVERLAY: Left & Right Floating Glass Controls OR Specs Panel */}
-              <div className="relative z-20 flex-1 flex items-center justify-between px-4 sm:px-8 py-4">
-                {/* Left Vertical Floating Tool Rail */}
-                <div className="hidden sm:flex flex-col gap-2">
+              {/* MIDDLE STAGE OVERLAY */}
+              <div className="relative z-20 flex-1 flex items-center justify-between px-8 py-4">
+                <div className="flex flex-col gap-2">
                   <button
                     type="button"
                     onClick={() => setStageMode("exterior")}
                     title="Tampilan Exterior"
-                    className={`w-10 h-10 rounded-xl flex items-center justify-center text-white ${
+                    className={`w-10 h-10 rounded-xl flex items-center justify-center ${
                       stageMode === "exterior"
                         ? "bg-white text-[#141517]"
-                        : "studio-glass-btn"
+                        : "studio-glass-btn text-white"
                     }`}
                   >
                     <Images className="w-4 h-4" />
@@ -257,10 +518,10 @@ export default function WelcomePage({
                     type="button"
                     onClick={() => setStageMode("film")}
                     title="Putar Video Resmi Produk"
-                    className={`w-10 h-10 rounded-xl flex items-center justify-center text-white ${
+                    className={`w-10 h-10 rounded-xl flex items-center justify-center ${
                       stageMode === "film"
                         ? "bg-white text-[#141517]"
-                        : "studio-glass-btn"
+                        : "studio-glass-btn text-white"
                     }`}
                   >
                     <Play className="w-4 h-4" />
@@ -269,22 +530,21 @@ export default function WelcomePage({
                     type="button"
                     onClick={() => setStageMode("options")}
                     title="Spesifikasi & Simulasi"
-                    className={`w-10 h-10 rounded-xl flex items-center justify-center text-white ${
+                    className={`w-10 h-10 rounded-xl flex items-center justify-center ${
                       stageMode === "options"
                         ? "bg-white text-[#141517]"
-                        : "studio-glass-btn"
+                        : "studio-glass-btn text-white"
                     }`}
                   >
                     <SlidersHorizontal className="w-4 h-4" />
                   </button>
                 </div>
 
-                {/* Center Panel when "Specs & Credit" tab is active */}
                 {stageMode === "options" && featuredCar && (
-                  <div className="mx-auto max-w-2xl w-full studio-glass rounded-3xl p-5 sm:p-6 text-white space-y-5 animate-fade">
-                    <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="mx-auto max-w-2xl w-full studio-glass rounded-3xl p-6 text-white space-y-5 animate-fade">
+                    <div className="flex items-start justify-between gap-3">
                       <div>
-                        <h2 className="font-display text-lg sm:text-xl font-semibold">
+                        <h2 className="font-display text-xl font-semibold">
                           {featuredCar.name}
                         </h2>
                         <p className="text-xs text-white/75 mt-1 leading-relaxed max-w-lg">
@@ -302,7 +562,7 @@ export default function WelcomePage({
                       </span>
                     </div>
 
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                    <div className="grid grid-cols-4 gap-3 text-xs">
                       <div className="p-3 rounded-2xl bg-white/5 border border-white/10">
                         <span className="text-white/55 block">Daya / Mesin</span>
                         <span className="font-semibold text-white mt-1 block">
@@ -356,8 +616,7 @@ export default function WelcomePage({
                   </div>
                 )}
 
-                {/* Right Vertical Floating Zoom / Audio Controls */}
-                <div className="hidden sm:flex flex-col gap-2">
+                <div className="flex flex-col gap-2">
                   {stageMode === "film" ? (
                     <>
                       <button
@@ -395,7 +654,9 @@ export default function WelcomePage({
                       <button
                         type="button"
                         onClick={() =>
-                          setZoomScale((z) => Math.min(1.28, Number((z + 0.14).toFixed(2))))
+                          setZoomScale((z) =>
+                            Math.min(1.28, Number((z + 0.14).toFixed(2))),
+                          )
                         }
                         title="Zoom In"
                         className="w-10 h-10 rounded-xl studio-glass-btn flex items-center justify-center text-white"
@@ -405,7 +666,9 @@ export default function WelcomePage({
                       <button
                         type="button"
                         onClick={() =>
-                          setZoomScale((z) => Math.max(1, Number((z - 0.14).toFixed(2))))
+                          setZoomScale((z) =>
+                            Math.max(1, Number((z - 0.14).toFixed(2))),
+                          )
                         }
                         title="Zoom Out"
                         className="w-10 h-10 rounded-xl studio-glass-btn flex items-center justify-center text-white"
@@ -417,11 +680,10 @@ export default function WelcomePage({
                 </div>
               </div>
 
-              {/* BOTTOM STUDIO DOCK: Center < > Pill + 3 Frosted Translucent Feature Cards */}
-              <div className="relative z-20 px-4 sm:px-6 pb-4 sm:pb-6 space-y-3">
-                {/* Center Carousel Prev / Next Pill + Primary Action */}
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="hidden md:flex items-center gap-2">
+              {/* BOTTOM STUDIO DOCK */}
+              <div className="relative z-20 px-6 pb-6 space-y-3">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2">
                     <button
                       type="button"
                       onClick={goCustomerAction}
@@ -440,8 +702,7 @@ export default function WelcomePage({
                     </a>
                   </div>
 
-                  {/* Iconic Centered < > Pill */}
-                  <div className="mx-auto md:mx-0 inline-flex items-center gap-1 p-1 rounded-full studio-glass text-white">
+                  <div className="inline-flex items-center gap-1 p-1 rounded-full studio-glass text-white">
                     <button
                       type="button"
                       onClick={goPrev}
@@ -463,7 +724,7 @@ export default function WelcomePage({
                     </button>
                   </div>
 
-                  <div className="hidden md:flex items-center gap-2">
+                  <div className="flex items-center gap-2">
                     <button
                       type="button"
                       onClick={() =>
@@ -481,8 +742,7 @@ export default function WelcomePage({
                   </div>
                 </div>
 
-                {/* 3 Translucent Bottom Dock Cards (Exact Ferrari Reference Composition) */}
-                <div className="grid sm:grid-cols-3 gap-3">
+                <div className="grid grid-cols-3 gap-3">
                   {dockCars.map((car, cardIdx) => {
                     const realIdx = cars.findIndex((c) => c.id === car.id);
                     const isSelected = realIdx === safeIdx;
@@ -495,13 +755,13 @@ export default function WelcomePage({
                           setSimCarName(car.name);
                           if (stageMode === "film") setStageMode("exterior");
                         }}
-                        className={`studio-dock-card rounded-2xl p-3.5 sm:p-4 text-left flex flex-col justify-between gap-3 group ${
+                        className={`studio-dock-card rounded-2xl p-4 text-left flex flex-col justify-between gap-3 group ${
                           isSelected ? "ring-1 ring-white/55" : ""
                         }`}
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
-                            <span className="font-display text-sm sm:text-[15px] font-semibold text-white block truncate">
+                            <span className="font-display text-[15px] font-semibold text-white block truncate">
                               {car.name}
                             </span>
                             <span className="text-[11px] text-white/60 block mt-0.5 truncate">
@@ -534,12 +794,11 @@ export default function WelcomePage({
           </div>
         </section>
 
-        {/* 2. FILM RESMI PRODUK + SIMULASI KREDIT & VOUCHER SHOWROOM (ARCHITECTURAL STONE CANVAS) */}
+        {/* 2. SIMULASI KREDIT & VOUCHER SHOWROOM */}
         <section
           id="kalkulator-kredit"
-          className="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 space-y-12"
+          className="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-16 space-y-10 sm:space-y-12"
         >
-          {/* Editorial Heading without AI eyebrow clutter */}
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-black/10 pb-6">
             <div>
               <h2 className="font-display text-2xl sm:text-4xl font-semibold tracking-tight text-[#16171a]">
@@ -553,7 +812,7 @@ export default function WelcomePage({
             <button
               type="button"
               onClick={() => navigateTo("dashboard")}
-              className="self-start md:self-auto px-5 py-2.5 rounded-full bg-[#141517] hover:bg-[#c81e1e] text-white text-xs font-semibold inline-flex items-center gap-2 transition"
+              className="self-start md:self-auto min-h-[44px] px-5 py-2.5 rounded-full bg-[#141517] hover:bg-[#c81e1e] text-white text-xs font-semibold inline-flex items-center gap-2 transition"
             >
               <span>Buka Profile Cabang & Koleksi</span>
               <ArrowUpRight className="w-4 h-4" />
@@ -561,10 +820,10 @@ export default function WelcomePage({
           </div>
 
           <div className="grid lg:grid-cols-12 gap-6 sm:gap-8 items-stretch">
-            {/* Kalkulator Kredit: Clean Architectural Paper Panel */}
-            <div className="lg:col-span-6 p-6 sm:p-8 rounded-[26px] bg-[#f7f6f3] border border-black/10 flex flex-col justify-between gap-6">
+            {/* Kalkulator Kredit */}
+            <div className="lg:col-span-6 p-5 sm:p-8 rounded-[24px] sm:rounded-[26px] bg-[#f7f6f3] border border-black/10 flex flex-col justify-between gap-6">
               <div className="space-y-5">
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
                   <h3 className="font-display text-xl font-semibold text-[#16171a]">
                     Kalkulator Cicilan
                   </h3>
@@ -581,7 +840,7 @@ export default function WelcomePage({
                     <select
                       value={activeSimCar?.name || ""}
                       onChange={(e) => setSimCarName(e.target.value)}
-                      className="w-full px-4 py-3 rounded-xl bg-white border border-black/15 font-semibold text-[#16171a] focus:outline-none focus:border-[#141517]"
+                      className="w-full min-h-[46px] px-4 py-3 rounded-xl bg-white border border-black/15 text-sm sm:text-xs font-semibold text-[#16171a] focus:outline-none focus:border-[#141517]"
                     >
                       {cars.map((c) => (
                         <option key={c.id} value={c.name}>
@@ -598,15 +857,19 @@ export default function WelcomePage({
                         {formatRupiah(simDpAmount)}
                       </span>
                     </div>
-                    <input
-                      type="range"
-                      min="15"
-                      max="50"
-                      step="5"
-                      value={simDpPercent}
-                      onChange={(e) => setSimDpPercent(Number(e.target.value))}
-                      className="w-full accent-[#141517] cursor-pointer"
-                    />
+                    <div className="py-2">
+                      <input
+                        type="range"
+                        min="15"
+                        max="50"
+                        step="5"
+                        value={simDpPercent}
+                        onChange={(e) =>
+                          setSimDpPercent(Number(e.target.value))
+                        }
+                        className="w-full h-2 accent-[#141517] cursor-pointer"
+                      />
+                    </div>
                   </div>
 
                   <div>
@@ -619,7 +882,7 @@ export default function WelcomePage({
                           key={t}
                           type="button"
                           onClick={() => setSimTenor(t)}
-                          className={`py-2.5 rounded-full text-xs font-semibold border transition ${
+                          className={`min-h-[44px] py-2.5 rounded-full text-xs font-semibold border transition ${
                             simTenor === t
                               ? "bg-[#141517] border-[#141517] text-white"
                               : "bg-white border-black/15 text-[#373a40] hover:border-black/35"
@@ -633,7 +896,6 @@ export default function WelcomePage({
                 </div>
               </div>
 
-              {/* Result Bar */}
               <div className="p-5 rounded-2xl bg-[#141517] text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
                   <span className="text-xs text-white/60 block">
@@ -650,7 +912,7 @@ export default function WelcomePage({
                 <button
                   type="button"
                   onClick={goCustomerAction}
-                  className="px-5 py-2.5 rounded-full bg-white text-[#141517] hover:bg-white/90 text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition shrink-0"
+                  className="min-h-[44px] px-5 py-2.5 rounded-full bg-white text-[#141517] hover:bg-white/90 text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition shrink-0"
                 >
                   <span>Ajukan Kredit</span>
                   <ArrowUpRight className="w-3.5 h-3.5" />
@@ -658,13 +920,13 @@ export default function WelcomePage({
               </div>
             </div>
 
-            {/* Promo & Voucher Panel: Matte Obsidian Architectural Panel */}
+            {/* Promo & Voucher Panel */}
             <div
               id="promo-section"
-              className="lg:col-span-6 p-6 sm:p-8 rounded-[26px] bg-[#16171a] text-white border border-white/10 flex flex-col justify-between gap-6"
+              className="lg:col-span-6 p-5 sm:p-8 rounded-[24px] sm:rounded-[26px] bg-[#16171a] text-white border border-white/10 flex flex-col justify-between gap-6"
             >
               <div className="space-y-4">
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
                   <h3 className="font-display text-xl font-semibold text-white">
                     Voucher & Benefit Cabang
                   </h3>
@@ -719,7 +981,7 @@ export default function WelcomePage({
               <button
                 type="button"
                 onClick={goCustomerAction}
-                className="w-full py-3 rounded-full bg-white text-[#141517] hover:bg-white/90 text-xs font-semibold inline-flex items-center justify-center gap-2 transition"
+                className="w-full min-h-[46px] py-3 rounded-full bg-white text-[#141517] hover:bg-white/90 text-xs font-semibold inline-flex items-center justify-center gap-2 transition"
               >
                 <span>Masuk atau Daftar untuk Klaim Voucher</span>
                 <ArrowUpRight className="w-4 h-4" />
@@ -727,8 +989,8 @@ export default function WelcomePage({
             </div>
           </div>
 
-          {/* 3. QUIET HORIZONTAL SERVICE STRIP (No repetitive SaaS box shadows or neon icons) */}
-          <div className="grid sm:grid-cols-2 lg:grid-cols-4 border-t border-black/15 pt-8 gap-8">
+          {/* 3. QUIET HORIZONTAL SERVICE STRIP */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 border-t border-black/15 pt-8 gap-6 sm:gap-8">
             <div className="space-y-2">
               <MapPin className="w-4 h-4 text-[#16171a]" />
               <h3 className="font-display font-semibold text-base text-[#16171a]">
@@ -776,7 +1038,7 @@ export default function WelcomePage({
           </div>
         </section>
 
-        {/* Fullscreen Image Preview Modal (Triggered from Studio Maximize Button) */}
+        {/* Fullscreen Image Preview Modal */}
         {isFullscreenModal && featuredCar && (
           <div
             className="fixed inset-0 z-[110] bg-black/92 backdrop-blur-md flex items-center justify-center p-4 sm:p-8 animate-fade"
@@ -785,7 +1047,7 @@ export default function WelcomePage({
             <button
               type="button"
               onClick={() => setIsFullscreenModal(false)}
-              className="absolute top-5 right-5 w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition"
+              className="absolute top-4 right-4 w-11 h-11 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition"
               aria-label="Tutup tampilan penuh"
             >
               <X className="w-5 h-5" />

@@ -62,21 +62,23 @@ export default function ProductVideoShowcase() {
           </p>
         </div>
 
-        <div className="inline-flex flex-wrap items-center gap-1 p-1 rounded-full bg-white/10 self-start lg:self-auto">
-          {WULING_PRODUCT_VIDEOS.map((item, idx) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setActiveIndex(idx)}
-              className={`px-4 py-1.5 rounded-full text-xs font-medium transition ${
-                idx === activeIndex
-                  ? "bg-white text-[#141517] font-semibold"
-                  : "text-white/75 hover:text-white"
-              }`}
-            >
-              {item.modelName.replace("Wuling ", "")}
-            </button>
-          ))}
+        <div className="w-full lg:w-auto overflow-x-auto no-scrollbar">
+          <div className="inline-flex items-center gap-1 p-1 rounded-full bg-white/10">
+            {WULING_PRODUCT_VIDEOS.map((item, idx) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setActiveIndex(idx)}
+                className={`min-h-[40px] px-4 py-2 rounded-full text-xs font-medium whitespace-nowrap transition ${
+                  idx === activeIndex
+                    ? "bg-white text-[#141517] font-semibold"
+                    : "text-white/75 hover:text-white"
+                }`}
+              >
+                {item.modelName.replace("Wuling ", "")}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
@@ -101,7 +103,7 @@ export default function ProductVideoShowcase() {
           <button
             type="button"
             onClick={() => setIsMuted((prev) => !prev)}
-            className="px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white font-medium inline-flex items-center gap-1.5 transition"
+            className="min-h-[40px] px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 text-white font-medium inline-flex items-center gap-1.5 transition"
           >
             {isMuted ? (
               <>
@@ -119,7 +121,7 @@ export default function ProductVideoShowcase() {
             href={`https://www.youtube.com/watch?v=${active.youtubeId}`}
             target="_blank"
             rel="noreferrer"
-            className="px-3.5 py-1.5 rounded-full bg-white text-[#141517] hover:bg-white/90 font-semibold inline-flex items-center gap-1.5 transition"
+            className="min-h-[40px] px-4 py-2 rounded-full bg-white text-[#141517] hover:bg-white/90 font-semibold inline-flex items-center gap-1.5 transition"
           >
             <span>YouTube</span>
             <ExternalLink className="w-3.5 h-3.5" />

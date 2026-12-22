@@ -906,7 +906,7 @@ export default function AdminPage({
   };
 
   return (
-    <div className="min-h-screen flex wuling-shell-bg text-slate-800 print:block print:bg-white print:min-h-0">
+    <div className="min-h-screen flex wuling-shell-bg text-slate-800 overflow-x-clip print:block print:bg-white print:min-h-0">
       <AdminSidebar
         adminTab={adminTab}
         switchAdminTab={switchAdminTab}

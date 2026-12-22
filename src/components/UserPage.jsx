@@ -879,7 +879,7 @@ export default function UserPage({
   };
 
   return (
-    <div className="min-h-screen flex wuling-shell-bg text-slate-800 print:block print:bg-white print:min-h-0">
+    <div className="min-h-screen flex wuling-shell-bg text-slate-800 overflow-x-clip print:block print:bg-white print:min-h-0">
       <UserSidebar
         activeTab={activeTab}
         switchTab={switchTab}
